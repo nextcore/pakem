@@ -1,7 +1,8 @@
 [package]
 name = "pakem"
-version = "1.0.6"
+version = "1.2.0"
 edition = "2024"
+rust-version = "1.85"
 description = "A beautiful, fast, and elegant web framework for Rust — Look like Laravel, Run at Rust Speed"
 license = "MIT"
 repository = "https://github.com/pakem-rs/framework"
@@ -14,7 +15,11 @@ categories = ["web-programming::http-server", "network-programming"]
 name = "pakem"
 path = "src/lib.rs"
 
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
+pakem-orm = { path = "../pakem-orm", version = "0.1.0", default-features = false }
 pakem-derive = { version = "1.0.5" }
 pakem-blade = { version = "1.0.5" }
 indonesian-script = { version = "0.1.2" }
@@ -76,10 +81,10 @@ tokio-util = { version = "0.7", features = ["compat"], optional = true }
 [features]
 default = ["postgres", "sqlite", "queue", "echo", "scheduler", "wasm", "is-engine"]
 all = ["sqlite", "postgres", "mysql", "mssql", "redis", "queue", "echo", "scheduler", "wasm", "is-engine"]
-sqlite = ["sqlx/sqlite", "tower-sessions-sqlx-store/sqlite"]
-postgres = ["sqlx/postgres", "tower-sessions-sqlx-store/postgres"]
-mysql = ["sqlx/mysql", "tower-sessions-sqlx-store/mysql"]
-mssql = ["dep:tiberius", "dep:bb8", "dep:bb8-tiberius", "dep:tokio-util"]
+sqlite = ["pakem-orm/sqlite", "sqlx/sqlite", "tower-sessions-sqlx-store/sqlite"]
+postgres = ["pakem-orm/postgres", "sqlx/postgres", "tower-sessions-sqlx-store/postgres"]
+mysql = ["pakem-orm/mysql", "sqlx/mysql", "tower-sessions-sqlx-store/mysql"]
+mssql = ["pakem-orm/mssql", "dep:tiberius", "dep:bb8", "dep:bb8-tiberius", "dep:tokio-util"]
 redis = ["dep:redis"]
 queue = []
 echo = []
@@ -112,6 +117,12 @@ lto = "thin"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.bench]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = true
 
 
 

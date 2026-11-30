@@ -4,6 +4,21 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-01
+
+### 🚀 Ekstraksi `pakem-orm` Mandiri & ORM Generasi Baru (P0–P5)
+- **Ekstraksi Crate ORM Mandiri (`pakem-orm v0.1.0`)**:
+  - Memisahkan seluruh lapisan database & ORM ke crate [`pakem-orm`](https://github.com/pakem-rs/pakem-orm) yang bebas dari web stack (`axum`, `tower`, `wasmi`, `image`), lalu me-re-export lewat `pakem::database` tanpa breaking change bagi aplikasi Pakem.
+- **Safety & Anti-SQL Injection (P0)**:
+  - Validasi nama kolom terhadap `Model::COLUMNS` (atau identifier `table.column` untuk join/pivot) serta whitelist operator dan arah `ORDER BY` pada `QueryBuilder`.
+  - Mengganti fallback `SELECT COALESCE(MAX(id), 0)` di `orm.rs` & `audit.rs` dengan `RETURNING` / `LAST_INSERT_ID()` pada koneksi yang sama.
+  - Menambahkan `[profile.bench]` (`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `debug = true`).
+- **Typed Columns, Native Execution & DSL Breadth (P1–P5)**:
+  - Menambahkan `Column<M, T>`, `Condition<M, V>`, `Order<M>`, `NativeQueryBuilder` (`Model::native(&pool)`), grup `OR` (`where_group` / `or_where_group`), keyset chunking (`chunk_by_id`), serta batched eager loading (`batch_load_has_many`, `batch_load_belongs_to`).
+  - Menambahkan `#[doc(hidden)] pub mod __private`, `rust-version = "1.85"`, `[package.metadata.docs.rs]`, scoreboard `docs/maturity.md`, serta contoh `standalone_orm` & `axum_orm`.
+
+---
+
 ## [1.0.6] - 2026-11-28
 
 ### 📦 Rilis Kestabilan, Keamanan & Benchmark Reproducible
