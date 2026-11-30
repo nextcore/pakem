@@ -20,7 +20,7 @@ all-features = true
 
 [dependencies]
 pakem-orm = { path = "../pakem-orm", version = "0.1.0", default-features = false }
-pakem-derive = { version = "1.0.5" }
+pakem-derive = { version = "1.1.0" }
 pakem-blade = { version = "1.0.5" }
 indonesian-script = { version = "0.1.2" }
 tokio = { version = "1", features = ["full"] }
