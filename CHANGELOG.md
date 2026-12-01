@@ -4,6 +4,14 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-01
+
+### 🐛 Perbaikan Dependensi & Dokumentasi (`docs.rs`)
+- Memperbarui dependensi `pakem-orm` menjadi `0.1.2` (memperbaiki error missing `url` pada fitur `mssql` agar build `docs.rs` dengan `all-features = true` sukses, sekaligus membawa optimasi `NativeQueryBuilder::get` sinkron, dukungan native MSSQL, dan pool production).
+- Menambahkan benchmark sesuai spesifikasi `the-benchmarker/web-frameworks` (`examples/bench_web_frameworks.rs`, `examples/bench_web_frameworks_load.rs`, dan `.github/workflows/benchmark.yml`).
+
+---
+
 ## [1.2.0] - 2026-12-01
 
 ### 🚀 Ekstraksi `pakem-orm` Mandiri & ORM Generasi Baru (P0–P5)

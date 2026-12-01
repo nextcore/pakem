@@ -1,0 +1,12 @@
+d:\FRAMEWORK RUST\framework_anak_pekalongan\framework\benches\the-benchmarker\rust\pakem\target\debug\deps\serde-3fb6e5932ed73ba1.d: C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs d:\FRAMEWORK\ RUST\framework_anak_pekalongan\framework\benches\the-benchmarker\rust\pakem\target\debug\build\serde-b9ac65ec5e1be71e\out/private.rs
+
+d:\FRAMEWORK RUST\framework_anak_pekalongan\framework\benches\the-benchmarker\rust\pakem\target\debug\deps\libserde-3fb6e5932ed73ba1.rmeta: C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs d:\FRAMEWORK\ RUST\framework_anak_pekalongan\framework\benches\the-benchmarker\rust\pakem\target\debug\build\serde-b9ac65ec5e1be71e\out/private.rs
+
+C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs:
+C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\integer128.rs:
+C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\mod.rs:
+C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\de.rs:
+C:\Users\KRATON-SETSUGA\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\private\ser.rs:
+d:\FRAMEWORK\ RUST\framework_anak_pekalongan\framework\benches\the-benchmarker\rust\pakem\target\debug\build\serde-b9ac65ec5e1be71e\out/private.rs:
+
+# env-dep:OUT_DIR=d:\\FRAMEWORK RUST\\framework_anak_pekalongan\\framework\\benches\\the-benchmarker\\rust\\pakem\\target\\debug\\build\\serde-b9ac65ec5e1be71e\\out
