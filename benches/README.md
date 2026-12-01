@@ -1,10 +1,27 @@
 # 📊 Pakem Framework — Reproducible Benchmark Suite
 
-Direktori ini menyediakan skrip dan server referensi agar benchmark **Pakem Framework** dapat direproduksi secara transparan, termasuk skenario **DB-bound** (yang mengukur overhead router/extractor/DB pool secara nyata).
+Direktori ini menyediakan benchmark **Pakem Framework** dalam dua kategori:
+1. **Spec [`the-benchmarker/web-frameworks`](https://github.com/the-benchmarker/web-frameworks)** (`GET /`, `GET /user/{id}`, `POST /user` di port `3000` — terintegrasi juga di [`.github/workflows/benchmark.yml`](../.github/workflows/benchmark.yml) dan [`.github/BENCHMARKS.md`](../.github/BENCHMARKS.md)).
+2. **DB-bound & Full-Stack Reference** (`/plaintext`, `/json`, `/db-users`).
 
 ---
 
-## 🛠️ Cara Menjalankan
+## 🌐 1. Hasil Spec `the-benchmarker/web-frameworks` (`c=64`, `5s`, `err=0`)
+
+| Framework / Mode | `GET /` (RPS) | `GET /user/42` (RPS) | `POST /user` (RPS) | p50 Latency | p99 Latency |
+| :--- | ---: | ---: | ---: | :---: | :---: |
+| **Axum 0.8 (Raw)** | **115,157.8** | **105,237.2** | **108,919.1** | 0.53–0.58 ms | 1.03–1.21 ms |
+| **Pakem 1.2.0 (Minimal / `.without_default_middleware()`)** | **107,015.4** | **103,960.3** | **104,663.0** | 0.57–0.59 ms | 1.11–1.14 ms |
+| **Pakem 1.2.0 (Full-Stack Default)** | 10,358.9 | 12,326.8 | 12,131.3 | 5.08–5.48 ms | 10.14–17.05 ms |
+
+```bash
+cargo run --release --example bench_web_frameworks
+cargo run --release --example bench_web_frameworks_load -- 64 5
+```
+
+---
+
+## 🛠️ 2. Cara Menjalankan DB-Bound Reference Suite
 
 1. Jalankan server benchmark dalam mode `--release`:
    ```bash

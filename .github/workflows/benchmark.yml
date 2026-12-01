@@ -1,0 +1,64 @@
+name: Web Frameworks Benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["1.x", "main"]
+    paths:
+      - "examples/bench_web_frameworks.rs"
+      - ".github/workflows/benchmark.yml"
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  benchmark:
+    name: Benchmark (the-benchmarker/web-frameworks spec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install oha load generator
+        run: cargo install oha --locked
+
+      - name: Build benchmark servers (--release)
+        run: cargo build --release --example bench_web_frameworks
+
+      - name: Run the-benchmarker/web-frameworks spec (Pakem minimal vs Axum 0.8)
+        run: |
+          set -euo pipefail
+          BIN="./target/release/examples/bench_web_frameworks"
+
+          echo "## 📊 Benchmark (the-benchmarker/web-frameworks spec)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Endpoints: \`GET /\`, \`GET /user/42\`, \`POST /user\` (concurrency: \`64\`, duration: \`10s\`)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+
+          for mode in "axum-raw" "pakem-minimal"; do
+            if [ "$mode" = "axum-raw" ]; then
+              "$BIN" --axum-raw &
+            else
+              "$BIN" &
+            fi
+            SERVER_PID=$!
+            sleep 2
+
+            echo "### Mode: \`$mode\`" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "--- GET / ---" >> "$GITHUB_STEP_SUMMARY"
+            oha -z 10s -c 64 --no-tui http://127.0.0.1:3000/ | grep -E "Requests/sec|Average|50%|90%|99%|Success rate" >> "$GITHUB_STEP_SUMMARY" || true
+            echo "--- GET /user/42 ---" >> "$GITHUB_STEP_SUMMARY"
+            oha -z 10s -c 64 --no-tui http://127.0.0.1:3000/user/42 | grep -E "Requests/sec|Average|50%|90%|99%|Success rate" >> "$GITHUB_STEP_SUMMARY" || true
+            echo "--- POST /user ---" >> "$GITHUB_STEP_SUMMARY"
+            oha -z 10s -c 64 --no-tui -m POST http://127.0.0.1:3000/user | grep -E "Requests/sec|Average|50%|90%|99%|Success rate" >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+            kill "$SERVER_PID" || true
+            wait "$SERVER_PID" || true
+            sleep 1
+          done
