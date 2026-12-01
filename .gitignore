@@ -57,6 +57,7 @@ desktop.ini
 *~
 
 # --- AI Agents & IDE Context ---
+.agents/
 .antigravity/
 .ai_scratch/
 .cursor/
