@@ -26,9 +26,9 @@ pub fn init() -> WorkerGuard {
     let file_appender = tracing_appender::rolling::daily("storage/logs", "pakem.log");
     let (non_blocking_writer, guard) = tracing_appender::non_blocking(file_appender);
 
-    // Level filter dari env: LOG_LEVEL=debug,info,warn,error
-    let log_level = std::env::var("LOG_LEVEL").unwrap_or_else(|_| "info".to_string());
-    let env_filter = EnvFilter::try_new(&log_level).unwrap_or_else(|_| EnvFilter::new("info"));
+    // Level filter dari PakemConfig (LOG_LEVEL=debug,info,warn,error)
+    let log_level = &crate::config::logging().level;
+    let env_filter = EnvFilter::try_new(log_level).unwrap_or_else(|_| EnvFilter::new("info"));
 
     // Layer 1: stdout (colorful, untuk development)
     let stdout_layer = fmt::layer()

@@ -1,7 +1,15 @@
 use crate::database::connection::DatabasePool;
+#[cfg(feature = "tinker")]
 use rustyline::error::ReadlineError;
+#[cfg(feature = "tinker")]
 use rustyline::DefaultEditor;
 
+#[cfg(not(feature = "tinker"))]
+pub async fn run(_pool: &DatabasePool) -> Result<(), Box<dyn std::error::Error>> {
+    Err("Feature 'tinker' tidak aktif pada build ini.".into())
+}
+
+#[cfg(feature = "tinker")]
 pub async fn run(pool: &DatabasePool) -> Result<(), Box<dyn std::error::Error>> {
     let mut rl = DefaultEditor::new()?;
     // Load history jika ada

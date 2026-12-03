@@ -29,7 +29,7 @@ pub trait Notification: Send + Sync {
 pub struct Notify;
 
 impl Notify {
-    /// Kirim notifikasi ke email user.
+    /// Kirim notifikasi ke seluruh channel aktif (`to_mail`, `to_database`, `to_whatsapp`).
     pub async fn send<N>(
         req: &crate::core::request::Request,
         to_email: &str,
@@ -45,6 +45,44 @@ impl Notify {
                 .send(&template, data)
                 .await?;
         }
+
+        if let Some(db_payload) = notification.to_database() {
+            if let Some(pool) = &req.state.db {
+                let payload_str = serde_json::to_string(&db_payload)
+                    .unwrap_or_else(|_| "{}".to_string());
+                let subject = notification.subject();
+                let now = crate::support::time::now_iso();
+                let _ = sqlx::query(
+                    "INSERT INTO notifications (recipient, subject, data, created_at) VALUES (?, ?, ?, ?)",
+                )
+                .bind(to_email)
+                .bind(&subject)
+                .bind(&payload_str)
+                .bind(&now)
+                .execute(&pool.pool)
+                .await;
+            }
+        }
+
+        if let Some(wa_message) = notification.to_whatsapp() {
+            if let Ok(webhook) = std::env::var("WHATSAPP_WEBHOOK_URL") {
+                if !webhook.trim().is_empty() {
+                    let client = reqwest::Client::new();
+                    let _ = client
+                        .post(webhook.trim())
+                        .json(&serde_json::json!({
+                            "to": to_email,
+                            "subject": notification.subject(),
+                            "message": wa_message,
+                        }))
+                        .send()
+                        .await;
+                }
+            } else {
+                println!("📱 [WHATSAPP LOG] To: {} | {}", to_email, wa_message);
+            }
+        }
+
         Ok(())
     }
 }

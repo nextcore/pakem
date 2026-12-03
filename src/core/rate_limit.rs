@@ -30,15 +30,8 @@ impl RateLimitConfig {
     /// - `RATE_LIMIT_MAX` (default: 60)
     /// - `RATE_LIMIT_WINDOW` (default: 60 detik)
     pub fn from_env() -> Self {
-        let max = std::env::var("RATE_LIMIT_MAX")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(60u32);
-        let window = std::env::var("RATE_LIMIT_WINDOW")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(60u64);
-        Self::new(max, window)
+        let cfg = crate::config::rate_limit();
+        Self::new(cfg.max_requests as u32, cfg.window_seconds)
     }
 
     /// Preset ketat untuk endpoint sensitif seperti login, register, forgot password
@@ -351,15 +344,13 @@ pub async fn rate_limit_with_config(
 
         // Tambahkan rate limit headers
         let headers = response.headers_mut();
-        headers.insert(
-            "X-RateLimit-Limit",
-            HeaderValue::from_str(&config.max_requests.to_string()).unwrap(),
-        );
+        if let Ok(val) = HeaderValue::from_str(&config.max_requests.to_string()) {
+            headers.insert("X-RateLimit-Limit", val);
+        }
         headers.insert("X-RateLimit-Remaining", HeaderValue::from_static("0"));
-        headers.insert(
-            "Retry-After",
-            HeaderValue::from_str(&window_remaining.to_string()).unwrap(),
-        );
+        if let Ok(val) = HeaderValue::from_str(&window_remaining.to_string()) {
+            headers.insert("Retry-After", val);
+        }
 
         return response;
     }

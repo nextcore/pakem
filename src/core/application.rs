@@ -244,7 +244,34 @@ impl Application {
             .route(
                 "/pakem/echo/auth",
                 axum::routing::post(crate::core::echo::handler::echo_auth_handler),
-            )
+            );
+
+        #[cfg(feature = "monitor")]
+        {
+            axum_app = axum_app
+                .route(
+                    "/_pakem/monitor",
+                    axum::routing::get(crate::core::monitor::dashboard::monitor_page_handler),
+                )
+                .route(
+                    "/_pakem/telemetry",
+                    axum::routing::get(crate::core::monitor::dashboard::telemetry_handler),
+                )
+                .route(
+                    "/_pakem/waf/mode",
+                    axum::routing::post(crate::core::monitor::dashboard::set_waf_mode_handler),
+                )
+                .route(
+                    "/_pakem/waf/block-ip",
+                    axum::routing::post(crate::core::monitor::dashboard::block_ip_handler),
+                )
+                .route(
+                    "/_pakem/waf/unblock-ip",
+                    axum::routing::post(crate::core::monitor::dashboard::unblock_ip_handler),
+                );
+        }
+
+        axum_app = axum_app
             .nest_service("/js", ServeDir::new("resources/js"))
             .nest_service("/images", ServeDir::new("resources/images"))
             .nest_service("/img", ServeDir::new("public/img"))
@@ -269,7 +296,7 @@ impl Application {
             return axum_app.with_state(state.clone());
         }
 
-        axum_app
+        let router = axum_app
             // .fallback(ErrorController::not_found)
             .with_state(state.clone())
             // ── Middleware dasar (urutan: dari luar ke dalam) ──────────────
@@ -291,7 +318,35 @@ impl Application {
             .layer(CatchPanicLayer::custom(crate::support::debug::handle_panic))
             .layer(from_fn_with_state(state.clone(), db_guard))
             .layer(csrf_layer)
-            .layer(session_layer)
+            .layer(session_layer);
+
+        #[cfg(feature = "monitor")]
+        let router = router.layer(from_fn(crate::core::monitor::dashboard::waf_middleware));
+
+        let cors_cfg = crate::config::cors();
+        if cors_cfg.is_active() {
+            use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, CorsLayer};
+            let mut cors = CorsLayer::new()
+                .allow_methods(AllowMethods::mirror_request())
+                .allow_headers(AllowHeaders::mirror_request());
+
+            if cors_cfg.allowed_origins.iter().any(|o| o == "*") {
+                cors = cors.allow_origin(AllowOrigin::any());
+            } else {
+                let origins: Vec<axum::http::HeaderValue> = cors_cfg
+                    .allowed_origins
+                    .iter()
+                    .filter_map(|o| axum::http::HeaderValue::from_str(o).ok())
+                    .collect();
+                cors = cors.allow_origin(AllowOrigin::list(origins));
+            }
+            if cors_cfg.allow_credentials {
+                cors = cors.allow_credentials(true);
+            }
+            router.layer(cors)
+        } else {
+            router
+        }
     }
 
     pub async fn serve(self, addr: &str) {
@@ -334,7 +389,9 @@ impl Application {
             Arc::new(crate::core::echo::EchoManager::new())
         };
 
+        #[allow(unused_mut)]
         let mut socialite = crate::core::auth::socialite::SocialiteManager::new();
+        #[cfg(feature = "socialite")]
         if let (Some(id), Some(secret), Some(url)) = (
             config.get("GOOGLE_CLIENT_ID"),
             config.get("GOOGLE_CLIENT_SECRET"),
@@ -434,10 +491,8 @@ impl Application {
         let worker = crate::core::queue::QueueWorker::new(registry.clone());
 
         // ── 4. Bangun Storage Manager ──────────────────────────────────────
-        let default_disk = std::env::var("FILESYSTEM_DISK")
-            .or_else(|_| std::env::var("STORAGE_DISK"))
-            .unwrap_or_else(|_| "local".to_string());
-        let mut storage_manager = crate::core::storage::Storage::new(&default_disk);
+        let default_disk = crate::config::filesystem().disk.as_str();
+        let mut storage_manager = crate::core::storage::Storage::new(default_disk);
 
         // Disk Lokal ("local" dan alias "public")
         let local_driver = Arc::new(crate::core::storage::LocalStorage::new(

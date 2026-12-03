@@ -4,6 +4,18 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.4] - 2026-12-03
+
+### 🛡️ Mini System & WAF Monitor, Preset `api`/`fullstack` & Hardening
+- **Feature-Gated `api` vs `fullstack` Preset (`Cargo.toml`)**: Memisahkan dependensi berat (`wasmi` via `wasm`, `image` codec ringan via `media`, `oauth2` via `socialite`, `tokio-cron-scheduler` via `scheduler`, `rustyline` via `tinker`, `sysinfo` via `monitor`) agar proyek mode `api` memiliki binary jauh lebih ramping dan kompilasi lebih cepat, sementara mode `fullstack` tetap baterai lengkap.
+- **Mini System & WAF Monitor (`feature = "monitor"`, default aktif di `fullstack`)**:
+  - Menambahkan telemetry sistem (CPU %, System RAM, App RSS, Uptime), **Mini WAF** (`WAF_MODE=monitor|block|off`, deteksi SQLi/XSS/LFI/CmdInj + blokir IP langsung dari dashboard), dan **Integrity Guard** (pemindaian ekstensi berbahaya & *magic-bytes mismatch* pada `storage/app/public/` & `public/`).
+  - Menyediakan dashboard `/_pakem/monitor` dan `/_pakem/telemetry` (otomatis terbuka di `local`/`APP_DEBUG=true`, wajib login role `developer`/`admin` atau `MONITOR_TOKEN` di `production`).
+- **Optimasi `Router::serve_minimal()` & `fast-alloc`**: Menggunakan jalur cepat HTTP/1.1 (`hyper::server::conn::http1::Builder` + `pipeline_flush(true)` + `TCP_NODELAY`) serta opsi `fast-alloc` (`mimalloc`).
+- **CORS, Notifikasi, Timezone & Keamanan**: Menambahkan `CorsConfig` (`CORS_ALLOWED_ORIGINS`), melengkapi `Notify::send` (`to_database` & `to_whatsapp`), menambahkan `pakem::support::time` berbasis `APP_TIMEZONE`, memperbaiki UTF-8 slicing di `LogDriver::send`, mengurangi `.unwrap()` di `rate_limit.rs`, serta memperbarui `pakem-blade` ke `1.1.3`.
+
+---
+
 ## [1.2.3] - 2026-12-03
 
 ### ⚙️ Konfigurasi Terpusat (`src/config/`), Full Bcrypt Default & `storage:link`

@@ -2,10 +2,13 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 use thiserror::Error;
+#[cfg(feature = "wasm")]
 use wasmi::{Caller, Config, Engine, Instance, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder};
 
 /// Batas default fuel (step eksekusi) dan memori (16 MiB) per instansiasi WASM.
+#[cfg(feature = "wasm")]
 const DEFAULT_WASM_FUEL: u64 = 1_000_000;
+#[cfg(feature = "wasm")]
 const MAX_WASM_MEMORY_BYTES: usize = 16 * 1024 * 1024;
 
 pub mod is_runner;
@@ -48,6 +51,7 @@ pub enum SandboxError {
 }
 
 /// Host state yang dapat diakses oleh fungsi host di dalam sandbox WASM.
+#[cfg(feature = "wasm")]
 #[derive(Clone, Debug)]
 pub struct HostState {
     pub logs: Vec<(String, String)>,
@@ -55,6 +59,7 @@ pub struct HostState {
     pub limits: StoreLimits,
 }
 
+#[cfg(feature = "wasm")]
 impl Default for HostState {
     fn default() -> Self {
         Self {
@@ -68,6 +73,7 @@ impl Default for HostState {
 }
 
 /// Representasi plugin WebAssembly yang telah dikompilasi dan siap di-instansiasi.
+#[cfg(feature = "wasm")]
 #[derive(Clone)]
 pub struct WasmPlugin {
     pub name: String,
@@ -75,6 +81,7 @@ pub struct WasmPlugin {
     pub module: Module,
 }
 
+#[cfg(feature = "wasm")]
 impl WasmPlugin {
     fn sandboxed_engine() -> Engine {
         let mut config = Config::default();
@@ -185,11 +192,13 @@ impl WasmPlugin {
 }
 
 /// Instance aktif modul WASM dengan memori dan store terisolasi.
+#[cfg(feature = "wasm")]
 pub struct WasmInstance {
     pub store: Store<HostState>,
     pub instance: Instance,
 }
 
+#[cfg(feature = "wasm")]
 impl WasmInstance {
     /// Eksekusi fungsi numerik (i32) -> i32
     pub fn call_i32(&mut self, func_name: &str, arg: i32) -> Result<i32, SandboxError> {
@@ -269,6 +278,28 @@ impl WasmInstance {
         )))
     }
 
+}
+
+/// Stub `WasmPlugin` saat feature `wasm` dinonaktifkan (mode API ringan).
+#[cfg(not(feature = "wasm"))]
+#[derive(Clone)]
+pub struct WasmPlugin {
+    pub name: String,
+}
+
+#[cfg(not(feature = "wasm"))]
+impl WasmPlugin {
+    pub fn from_file(_path: impl AsRef<Path>) -> Result<Self, SandboxError> {
+        Err(SandboxError::CompilationError("Feature 'wasm' tidak aktif pada build ini.".into()))
+    }
+
+    pub fn call_i32(&self, _func_name: &str, _arg: i32) -> Result<i32, SandboxError> {
+        Err(SandboxError::CompilationError("Feature 'wasm' tidak aktif pada build ini.".into()))
+    }
+
+    pub fn call_string_transform(&self, _func_name: &str, _input: &str) -> Result<String, SandboxError> {
+        Err(SandboxError::CompilationError("Feature 'wasm' tidak aktif pada build ini.".into()))
+    }
 }
 
 /// Pengelola Plugin dan Ekstensi Pakem Sandbox (Thread-Safe & Hot-Reloadable)
@@ -540,7 +571,7 @@ impl ScriptHandle {
 }
 
 
-#[cfg(test)]
+#[cfg(all(test, feature = "wasm"))]
 mod tests {
     use super::*;
 

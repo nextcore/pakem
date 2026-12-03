@@ -1,5 +1,9 @@
 extern crate self as pakem;
 
+#[cfg(feature = "fast-alloc")]
+#[global_allocator]
+static PAKEM_GLOBAL_ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub mod cli;
 pub mod config;
 pub mod core;

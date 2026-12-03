@@ -18,9 +18,10 @@ impl MailDriver for LogDriver {
         println!("📧 [MAIL LOG]");
         println!("To: {}", to);
         println!("Subject: {}", subject);
+        let preview: String = html.chars().take(100).collect();
         println!(
             "Content (HTML Preview): {}...",
-            &html[..std::cmp::min(100, html.len())]
+            preview
         );
         println!("--------------------------------------------------");
         Ok(())

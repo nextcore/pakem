@@ -172,6 +172,11 @@ APP_KEY=pakem-super-secret-key-change-me-in-production
 AUTH_TRI_LAYER=false
 AUTH_BCRYPT_COST=12
 
+# Mini Monitoring & Mini WAF (Aktif di fullstack; di production wajib login developer/admin)
+MONITOR_ENABLED=true
+WAF_MODE=monitor
+MONITOR_ROLES=developer,admin,superadmin
+
 # Logging
 LOG_LEVEL=info
 LOG_TO_FILE=true

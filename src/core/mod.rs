@@ -16,6 +16,8 @@ pub mod error;
 pub mod logging;
 pub mod mail;
 pub mod middleware;
+#[cfg(feature = "monitor")]
+pub mod monitor;
 pub mod notification;
 pub mod queue;
 pub mod rate_limit;
@@ -23,6 +25,7 @@ pub mod request;
 pub mod resource;
 pub mod response;
 pub mod router;
+#[cfg(feature = "scheduler")]
 pub mod schedule;
 pub mod security;
 pub mod session;

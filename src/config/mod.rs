@@ -7,10 +7,12 @@
 pub mod app;
 pub mod auth;
 pub mod cache;
+pub mod cors;
 pub mod database;
 pub mod filesystem;
 pub mod logging;
 pub mod mail;
+pub mod monitor;
 pub mod queue;
 pub mod rate_limit;
 
@@ -19,10 +21,12 @@ use std::sync::OnceLock;
 pub use app::AppConfig;
 pub use auth::AuthConfig;
 pub use cache::CacheConfig;
+pub use cors::CorsConfig;
 pub use database::DatabaseConfig;
 pub use filesystem::FilesystemConfig;
 pub use logging::LoggingConfig;
 pub use mail::MailConfig;
+pub use monitor::MonitorConfig;
 pub use queue::QueueConfig;
 pub use rate_limit::RateLimitConfig;
 
@@ -35,9 +39,11 @@ pub struct PakemConfig {
     pub database: DatabaseConfig,
     pub auth: AuthConfig,
     pub cache: CacheConfig,
+    pub cors: CorsConfig,
     pub queue: QueueConfig,
     pub filesystem: FilesystemConfig,
     pub mail: MailConfig,
+    pub monitor: MonitorConfig,
     pub logging: LoggingConfig,
     pub rate_limit: RateLimitConfig,
 }
@@ -50,9 +56,11 @@ impl PakemConfig {
             database: DatabaseConfig::load(),
             auth: AuthConfig::load(),
             cache: CacheConfig::load(),
+            cors: CorsConfig::load(),
             queue: QueueConfig::load(),
             filesystem: FilesystemConfig::load(),
             mail: MailConfig::load(),
+            monitor: MonitorConfig::load(),
             logging: LoggingConfig::load(),
             rate_limit: RateLimitConfig::load(),
         }
@@ -92,6 +100,11 @@ pub fn cache() -> &'static CacheConfig {
     &get().cache
 }
 
+/// Akses cepat ke konfigurasi CORS (`CORS_*`).
+pub fn cors() -> &'static CorsConfig {
+    &get().cors
+}
+
 /// Akses cepat ke konfigurasi queue (`QUEUE_CONNECTION` / `REDIS_URL`).
 pub fn queue() -> &'static QueueConfig {
     &get().queue
@@ -105,6 +118,11 @@ pub fn filesystem() -> &'static FilesystemConfig {
 /// Akses cepat ke konfigurasi mailer (`MAIL_*`).
 pub fn mail() -> &'static MailConfig {
     &get().mail
+}
+
+/// Akses cepat ke konfigurasi monitoring & Mini WAF (`MONITOR_*`, `WAF_*`).
+pub fn monitor() -> &'static MonitorConfig {
+    &get().monitor
 }
 
 /// Akses cepat ke konfigurasi logging (`LOG_*`).

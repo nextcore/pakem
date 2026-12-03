@@ -4,8 +4,10 @@ use axum::{
     extract::{FromRequest, Multipart},
     http::Request,
 };
+#[cfg(feature = "media")]
 use image::ImageFormat;
 use std::collections::HashMap;
+#[cfg(feature = "media")]
 use std::io::Cursor;
 
 /// UploadedFile — Membungkus data file hasil upload dengan helper methods.
@@ -60,8 +62,10 @@ impl UploadedFile {
         Ok(path)
     }
 
-    /// Resize gambar (mengubah ukuran data di memory).
+    /// Resize gambar (mengubah ukuran data di memory). Memerlukan feature `media`.
+    #[allow(unused_mut)]
     pub fn resize(mut self, width: u32, height: u32) -> Self {
+        #[cfg(feature = "media")]
         if let Ok(img) = image::load_from_memory(&self.data) {
             let resized = img.resize(width, height, image::imageops::FilterType::Lanczos3);
             let mut buf = Cursor::new(Vec::new());
@@ -70,11 +74,15 @@ impl UploadedFile {
                 self.data = buf.into_inner();
             }
         }
+        #[cfg(not(feature = "media"))]
+        let _ = (width, height);
         self
     }
 
-    /// Buat thumbnail cepat (mengubah ukuran data di memory).
+    /// Buat thumbnail cepat (mengubah ukuran data di memory). Memerlukan feature `media`.
+    #[allow(unused_mut)]
     pub fn thumbnail(mut self, width: u32, height: u32) -> Self {
+        #[cfg(feature = "media")]
         if let Ok(img) = image::load_from_memory(&self.data) {
             let thumb = img.thumbnail(width, height);
             let mut buf = Cursor::new(Vec::new());
@@ -83,11 +91,15 @@ impl UploadedFile {
                 self.data = buf.into_inner();
             }
         }
+        #[cfg(not(feature = "media"))]
+        let _ = (width, height);
         self
     }
 
-    /// Ubah gambar ke hitam putih.
+    /// Ubah gambar ke hitam putih. Memerlukan feature `media`.
+    #[allow(unused_mut)]
     pub fn grayscale(mut self) -> Self {
+        #[cfg(feature = "media")]
         if let Ok(img) = image::load_from_memory(&self.data) {
             let gray = img.grayscale();
             let mut buf = Cursor::new(Vec::new());

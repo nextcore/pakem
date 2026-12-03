@@ -586,10 +586,29 @@ impl Router<()> {
     /// Jalankan router stateless secara langsung di atas `tokio::net::TcpListener` tanpa
     /// overhead `AppState` cloning per-request, tanpa DB/View/Echo initialization.
     pub async fn serve_minimal(self, addr: &str) {
+        use hyper::server::conn::http1;
+        use hyper_util::rt::TokioIo;
+        use hyper_util::service::TowerToHyperService;
+
         let listener = tokio::net::TcpListener::bind(addr)
             .await
             .unwrap_or_else(|e| panic!("Gagal bind ke {}: {}", addr, e));
-        axum::serve(listener, self.into_axum()).await.unwrap();
+        let app = self.into_axum();
+
+        loop {
+            let Ok((socket, _)) = listener.accept().await else {
+                continue;
+            };
+            let _ = socket.set_nodelay(true);
+            let svc = TowerToHyperService::new(app.clone());
+            tokio::spawn(async move {
+                let io = TokioIo::new(socket);
+                let _ = http1::Builder::new()
+                    .pipeline_flush(true)
+                    .serve_connection(io, svc)
+                    .await;
+            });
+        }
     }
 }
 
