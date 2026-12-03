@@ -127,6 +127,9 @@ enum Commands {
         #[arg(long)]
         force: bool,
     },
+    /// Create a symbolic link from "public/storage" to "storage/app/public"
+    #[command(name = "storage:link")]
+    StorageLink,
     /// Run full backup (Database & Storage)
     #[command(name = "backup:run")]
     BackupRun,
@@ -248,6 +251,9 @@ async fn main() {
         }
         Commands::KeyGenerate { show, force } => {
             cli::handle_key_generate(show, force);
+        }
+        Commands::StorageLink => {
+            cli::handle_storage_link();
         }
         Commands::Serve => {
             println!("🚀 Starting Pakem Server...");

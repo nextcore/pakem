@@ -1,21 +1,38 @@
 use pakem::prelude::*;
 
 #[test]
-fn test_tri_layer_hash_make_and_check() {
+fn test_default_full_bcrypt_hash_make_and_check() {
     let raw_pass = "RahasiaNusantara2026!";
 
-    // 1. Buat hash dengan Tri-Layer Pakem (Layer 0 Sandi A-N -> Layer 1 Pepper -> Layer 2 Bcrypt)
+    // Default AUTH_TRI_LAYER=false: Hash::make menghasilkan full standard Bcrypt
     let hashed = Hash::make(raw_pass);
 
     assert!(hashed.starts_with("$2"), "Hash akhir harus berformat Bcrypt valid ($2b$ atau $2a$)");
-
-    // 2. Verifikasi kata sandi benar
+    assert!(
+        bcrypt::verify(raw_pass, &hashed).unwrap_or(false),
+        "Default Hash::make harus kompatibel penuh dengan standard Bcrypt"
+    );
     assert!(Hash::check(raw_pass, &hashed), "Kata sandi benar harus lolos verifikasi");
-
-    // 3. Verifikasi kata sandi salah
     assert!(!Hash::check("SalahPassword!", &hashed), "Kata sandi salah harus ditolak");
 
-    // 4. Verifikasi migrasi: karena sudah format baru, needs_rehash harus FALSE
+    let (is_valid, needs_rehash) = Hash::check_with_migration(raw_pass, &hashed);
+    assert!(is_valid);
+    assert!(!needs_rehash, "Standard Bcrypt pada mode default tidak memerlukan re-hash");
+}
+
+#[test]
+fn test_tri_layer_hash_make_and_check() {
+    let raw_pass = "RahasiaNusantara2026!";
+
+    // Buat hash dengan Tri-Layer Pakem secara eksplisit (Layer 0 Sandi A-N -> Layer 1 Pepper -> Layer 2 Bcrypt)
+    let hashed = pakem::core::auth::hash::make_tri_layer(raw_pass);
+
+    assert!(hashed.starts_with("$2"), "Hash akhir harus berformat Bcrypt valid ($2b$ atau $2a$)");
+
+    // Verifikasi tetap lolos meski default mode off
+    assert!(Hash::check(raw_pass, &hashed), "Kata sandi benar harus lolos verifikasi");
+    assert!(!Hash::check("SalahPassword!", &hashed), "Kata sandi salah harus ditolak");
+
     let (is_valid, needs_rehash) = Hash::check_with_migration(raw_pass, &hashed);
     assert!(is_valid);
     assert!(!needs_rehash, "Format Tri-Layer modern tidak memerlukan re-hash");
@@ -34,12 +51,17 @@ fn test_legacy_laravel_bcrypt_migration_detection() {
         "User dari sistem Laravel lama harus bisa login langsung tanpa reset password!"
     );
 
-    // 2. Sistem harus mendeteksi bahwa hash ini perlu di-rehash ke format Tri-Layer Pakem!
-    let (is_valid, needs_rehash) = Hash::check_with_migration(raw_pass, &laravel_hash);
+    // 2. Saat mode Tri-Layer aktif (AUTH_TRI_LAYER=true), hash Bcrypt polos terdeteksi perlu rehash ke Tri-Layer
+    let (is_valid, needs_rehash) = LegacyAuthAdapter::verify_and_check_migration_with_mode(
+        raw_pass,
+        &laravel_hash,
+        None,
+        true,
+    );
     assert!(is_valid);
     assert!(
         needs_rehash,
-        "Hash legacy Laravel harus terdeteksi memerlukan migrasi/rehash transparan!"
+        "Hash Bcrypt polos harus terdeteksi memerlukan migrasi saat mode Tri-Layer aktif!"
     );
 }
 

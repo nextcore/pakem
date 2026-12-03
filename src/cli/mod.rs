@@ -1679,11 +1679,15 @@ fn encode_base64_cli(bytes: &[u8]) -> String {
     result
 }
 
-pub fn handle_key_generate(show: bool, force: bool) {
+pub(crate) fn generate_app_key_base64() -> String {
     use rand::RngCore;
     let mut bytes = [0u8; 32];
     rand::thread_rng().fill_bytes(&mut bytes);
-    let key = format!("base64:{}", encode_base64_cli(&bytes));
+    format!("base64:{}", encode_base64_cli(&bytes))
+}
+
+pub fn handle_key_generate(show: bool, force: bool) {
+    let key = generate_app_key_base64();
 
     if show {
         println!("{}", key);
@@ -1729,6 +1733,64 @@ pub fn handle_key_generate(show: bool, force: bool) {
     }
 
     println!("✅ Application key [{}] set successfully.", key);
+}
+
+/// Membuat symlink/junction dari `public/storage` ke `storage/app/public`
+/// agar file/gambar upload di storage dapat diakses langsung via URL `/storage/...` (termasuk oleh Nginx/Caddy).
+pub fn create_storage_link(base: &Path) -> Result<bool, String> {
+    let target = base.join("storage").join("app").join("public");
+    let public_dir = base.join("public");
+    let link_path = public_dir.join("storage");
+
+    fs::create_dir_all(&target)
+        .map_err(|e| format!("Gagal membuat direktori {}: {}", target.display(), e))?;
+    fs::create_dir_all(&public_dir)
+        .map_err(|e| format!("Gagal membuat direktori {}: {}", public_dir.display(), e))?;
+
+    if link_path.exists() || fs::symlink_metadata(&link_path).is_ok() {
+        return Ok(false);
+    }
+
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("../storage/app/public", &link_path)
+            .map_err(|e| format!("Gagal membuat symlink {}: {}", link_path.display(), e))?;
+        return Ok(true);
+    }
+
+    #[cfg(windows)]
+    {
+        let abs_target = fs::canonicalize(&target).unwrap_or(target);
+        if std::os::windows::fs::symlink_dir(&abs_target, &link_path).is_ok() {
+            return Ok(true);
+        }
+        // Fallback ke NTFS directory junction (tidak memerlukan hak Administrator di Windows)
+        let status = std::process::Command::new("cmd")
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                &link_path.to_string_lossy(),
+                &abs_target.to_string_lossy(),
+            ])
+            .output()
+            .map_err(|e| format!("Gagal menjalankan mklink /J: {}", e))?;
+        if status.status.success() {
+            return Ok(true);
+        }
+        return Err(String::from_utf8_lossy(&status.stderr).trim().to_string());
+    }
+}
+
+pub fn handle_storage_link() {
+    match create_storage_link(Path::new(".")) {
+        Ok(true) => println!("✅ The [public/storage] link has been connected to [storage/app/public]."),
+        Ok(false) => println!("ℹ️  The [public/storage] link already exists."),
+        Err(e) => {
+            eprintln!("❌ Gagal membuat symlink public/storage: {}", e);
+            std::process::exit(1);
+        }
+    }
 }
 
 #[cfg(test)]

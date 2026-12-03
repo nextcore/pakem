@@ -4,6 +4,16 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.3] - 2026-12-03
+
+### ⚙️ Konfigurasi Terpusat (`src/config/`), Full Bcrypt Default & `storage:link`
+- **Modul Konfigurasi Terpusat (`src/config/`)**: Menambahkan `PakemConfig` dengan cache `OnceLock` (zero-overhead per request) yang memuat pengaturan dari `.env` satu kali saat boot untuk `app` (`APP_TIMEZONE`, `APP_LOCALE`, `APP_KEY`, `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP_URL`), `database`, `auth`, `cache`, `queue`, `filesystem`, `mail`, `logging`, dan `rate_limit`.
+- **Full Bcrypt sebagai Default (`AUTH_TRI_LAYER=false`)**: Menjadikan `AUTH_TRI_LAYER=false` sebagai default di `AuthConfig`, `.env.example`, dan template scaffolding sehingga `Hash::make` menggunakan full standard Bcrypt secara default (opsi Tri-Layer tetap tersedia via `AUTH_TRI_LAYER=true` atau `make_tri_layer()`).
+- **Storage Public Symlink (`storage:link`)**: Menambahkan command `pakem storage:link` serta auto-linking best-effort `public/storage` -> `storage/app/public` saat scaffolding proyek baru (mendukung symlink Unix maupun symlink/NTFS junction Windows tanpa hak admin), melengkapi static serving `/storage` bawaan Axum.
+- **Auto-Generate Key di Skeleton**: `pakem new` kini otomatis men-generate `APP_KEY` dan `JWT_SECRET` acak di `.env` serta menyertakan `APP_TIMEZONE=Asia/Jakarta`, `APP_LOCALE=id`, dan `AUTH_TRI_LAYER=false`.
+
+---
+
 ## [1.2.2] - 2026-12-03
 
 ### 🚀 Peningkatan Produksi, RBAC Router, View Composer & Zero-Overhead `serve_minimal`

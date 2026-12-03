@@ -162,7 +162,15 @@ APP_NAME=Pakem
 APP_ENV=local
 APP_DEBUG=true
 APP_URL=http://localhost:8000
+APP_TIMEZONE=Asia/Jakarta
+APP_LOCALE=id
 APP_KEY=pakem-super-secret-key-change-me-in-production
+
+# Authentication & Password Hashing
+# AUTH_TRI_LAYER=false (default): full standard Bcrypt
+# AUTH_TRI_LAYER=true: Tri-Layer Pakem (Sandi A-N + HMAC Pepper + Bcrypt)
+AUTH_TRI_LAYER=false
+AUTH_BCRYPT_COST=12
 
 # Logging
 LOG_LEVEL=info
@@ -201,11 +209,25 @@ JWT_SECRET=pakem-jwt-secret-key-change-me-in-production
         env_db_block
     );
     fs::write(base.join(".env.example"), &env_example).ok();
-    fs::write(base.join(".env"), &env_example).ok();
+    let generated_app_key = crate::cli::generate_app_key_base64();
+    let generated_jwt_secret = crate::cli::generate_app_key_base64();
+    let env_actual = env_example
+        .replace(
+            "APP_KEY=pakem-super-secret-key-change-me-in-production",
+            &format!("APP_KEY={}", generated_app_key),
+        )
+        .replace(
+            "JWT_SECRET=pakem-jwt-secret-key-change-me-in-production",
+            &format!("JWT_SECRET={}", generated_jwt_secret),
+        );
+    fs::write(base.join(".env"), &env_actual).ok();
 
     if db_normalized == "sqlite" || db_normalized == "all" {
         fs::write(base.join("database.sqlite"), "").ok();
     }
+
+    // Best-effort buat symlink/junction public/storage -> storage/app/public
+    let _ = crate::cli::create_storage_link(base);
 
     // 4. src/main.rs
     let main_rs = r#"mod app;

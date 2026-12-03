@@ -73,33 +73,65 @@ impl LegacyAuthAdapter {
         stored_hash: &str,
         app_key: Option<&str>,
     ) -> (bool, bool) {
-        let key = app_key.unwrap_or_else(|| {
-            // Fallback membaca environment APP_KEY atau default salt
-            "pakem-secret-app-key-fallback-salt-2026"
-        });
+        Self::verify_and_check_migration_with_mode(
+            raw_password,
+            stored_hash,
+            app_key,
+            crate::config::auth().tri_layer,
+        )
+    }
 
-        // 1. Coba verifikasi dengan standar Tri-Layer Pakem (Layer 0 Hybrid Sandi A-N -> Layer 1 Pepper -> Layer 2 Bcrypt)
-        let sandi_hybrid = SandiAN::encode_with_key(raw_password, key);
-        let pepper_hybrid = Self::compute_pepper(&sandi_hybrid, key);
+    /// Verifikasi kata sandi dengan mode Tri-Layer eksplisit (`tri_layer = true` atau `false` full bcrypt).
+    pub fn verify_and_check_migration_with_mode(
+        raw_password: &str,
+        stored_hash: &str,
+        app_key: Option<&str>,
+        tri_layer: bool,
+    ) -> (bool, bool) {
+        let key = app_key.unwrap_or("pakem-secret-app-key-fallback-salt-2026");
 
-        if bcrypt::verify(&pepper_hybrid, stored_hash).unwrap_or(false) {
-            // Valid menggunakan standar modern Hybrid Pakem (tidak perlu rehash)
-            return (true, false);
-        }
+        if !tri_layer {
+            // Mode default (AUTH_TRI_LAYER=false): full standard Bcrypt dicek pertama kali (1x verify, tanpa rehash)
+            if bcrypt::verify(raw_password, stored_hash).unwrap_or(false) {
+                return (true, false);
+            }
 
-        // 1b. Coba verifikasi standar Tri-Layer Classic ($an1$)
-        let sandi_classic = SandiAN::encode(raw_password);
-        let pepper_classic = Self::compute_pepper(&sandi_classic, key);
+            // Tetap dukung verifikasi hash Tri-Layer yang sudah tersimpan sebelumnya
+            let sandi_hybrid = SandiAN::encode_with_key(raw_password, key);
+            let pepper_hybrid = Self::compute_pepper(&sandi_hybrid, key);
+            if bcrypt::verify(&pepper_hybrid, stored_hash).unwrap_or(false) {
+                return (true, false);
+            }
 
-        if bcrypt::verify(&pepper_classic, stored_hash).unwrap_or(false) {
-            // Valid dari sistem $an1$ classic
-            return (true, false);
-        }
+            let sandi_classic = SandiAN::encode(raw_password);
+            let pepper_classic = Self::compute_pepper(&sandi_classic, key);
+            if bcrypt::verify(&pepper_classic, stored_hash).unwrap_or(false) {
+                return (true, false);
+            }
+        } else {
+            // 1. Coba verifikasi dengan standar Tri-Layer Pakem (Layer 0 Hybrid Sandi A-N -> Layer 1 Pepper -> Layer 2 Bcrypt)
+            let sandi_hybrid = SandiAN::encode_with_key(raw_password, key);
+            let pepper_hybrid = Self::compute_pepper(&sandi_hybrid, key);
 
-        // 2. Coba verifikasi Bcrypt polos (Laravel / Symfony / Go / legacy Pakem tanpa Sandi A-N)
-        if bcrypt::verify(raw_password, stored_hash).unwrap_or(false) {
-            // Valid dari sistem Laravel/Bcrypt lama -> Perlu rehash ke Pakem Tri-Layer!
-            return (true, true);
+            if bcrypt::verify(&pepper_hybrid, stored_hash).unwrap_or(false) {
+                // Valid menggunakan standar modern Hybrid Pakem (tidak perlu rehash)
+                return (true, false);
+            }
+
+            // 1b. Coba verifikasi standar Tri-Layer Classic ($an1$)
+            let sandi_classic = SandiAN::encode(raw_password);
+            let pepper_classic = Self::compute_pepper(&sandi_classic, key);
+
+            if bcrypt::verify(&pepper_classic, stored_hash).unwrap_or(false) {
+                // Valid dari sistem $an1$ classic
+                return (true, false);
+            }
+
+            // 2. Coba verifikasi Bcrypt polos (Laravel / Symfony / Go / legacy Pakem tanpa Sandi A-N)
+            if bcrypt::verify(raw_password, stored_hash).unwrap_or(false) {
+                // Valid dari sistem Bcrypt standar -> Perlu rehash ke Pakem Tri-Layer!
+                return (true, true);
+            }
         }
 
         // 3 & 4. Legacy weak hashes (CodeIgniter 3 SHA-1 & MD5) — dapat dimatikan via AUTH_ALLOW_LEGACY_WEAK_HASH=false

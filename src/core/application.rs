@@ -296,6 +296,7 @@ impl Application {
 
     pub async fn serve(self, addr: &str) {
         // ── 1. Inisialisasi Config & View Engine ───────────────────────────
+        let _ = crate::config::init();
         let config = Arc::new(crate::core::config::ConfigManager::new());
         let lang = Arc::new(crate::core::i18n::LangManager::new(
             config.get_or("APP_LOCALE", "en"),
