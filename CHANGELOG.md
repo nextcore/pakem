@@ -4,6 +4,24 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-04
+
+### ✨ Pakem DX Evolution (Response, Validation, Controller, Service & Docs)
+- **Modern JSON Envelope & HTTP 422 (`src/core/error.rs`, `src/core/validation.rs`, `src/core/middleware.rs`, `src/http/middleware.rs`)**:
+  - Menyeragamkan `AppError` dan helper error middleware (`error_json`, Zero-Panic Boundary JSON) ke Modern JSON Envelope (`{ "success": false, "error": ... }`).
+  - Memperbaiki `AppError::ValidationError` dan varian baru `AppError::ValidationFields` agar mengembalikan HTTP `422 Unprocessable Entity` dengan map `errors` per-field (`e.to_map()`).
+  - Memperbaiki `ValidatedJson<T>` agar mempertahankan konteks error deserialisasi JSON (`e.body_text()`) pada HTTP `400`.
+  - `ApiResponse<T>` (`{ "metaData", "response" }`) tetap dipertahankan sebagai custom wrapper opsional.
+- **Ergonomi Controller, Redirect & Upload (`src/core/request.rs`, `src/core/response.rs`, `src/core/upload.rs`)**:
+  - Menyetarakan `ApiRequest` dengan helper `Request` (`pagination`, `query_val`, `query`, `id`, `header`, `user_id`, `authorize`, `created`, `not_found`, `bad_request`, `unauthorized`, `forbidden`, `unprocessable`, `paginate`) lewat helper internal bersama.
+  - Memperbaiki `query_val()` menggunakan `url::form_urlencoded::parse` untuk dekode percent-encoding.
+  - Menambahkan dukungan pemanggilan tanpa `&` pada `Redirect::go(req)` (`Borrow<Request>`), `with_success`/`with_error`/`with_info`/`with_warning` (`impl AsRef<str>`), serta `UploadedFile::store` / `store_as` / `PakemMultipart::store_image(req.storage(), ...)` (`IntoStorage`).
+- **Service & Data Access (`src/core/error.rs`, `src/lib.rs`)**:
+  - Menambahkan `ServiceResult<T>` di `pakem::prelude::*` dan `impl From<validator::ValidationErrors> for AppError`.
+- **Pedoman AI, Starter Skeleton & Dokumentasi (`AGENTS.md`, `src/cli/skeleton.rs`, `docs_portal/`)**:
+  - Menegaskan kebijakan **Eloquent-first (`PakemModel`)** untuk CRUD dan **Query Builder** untuk kecepatan super, serta sintaks Blade **tanpa `$`** (`$` tetap opsional).
+  - Menambahkan modul dokumentasi **27. Memahami Konsep Rust di Balik Pakem** (`docs_portal/src/27_memahami_konsep_rust.md`).
+
 ## [1.2.6] - 2026-12-03
 
 ### ✨ Ergonomi Pemula (`PakemMultipart`, `Request::user_id`) & Example KontakManajer

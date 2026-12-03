@@ -4,6 +4,7 @@ use axum::{
     Json,
 };
 use serde_json::json;
+use std::collections::HashMap;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -16,6 +17,12 @@ pub enum AppError {
 
     #[error("Validasi gagal: {0}")]
     ValidationError(String),
+
+    #[error("Validasi gagal: {message}")]
+    ValidationFields {
+        message: String,
+        errors: HashMap<String, String>,
+    },
 
     #[error("Bad Request: {0}")]
     BadRequest(String),
@@ -35,52 +42,74 @@ pub enum AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, code, message) = match self {
-            AppError::NotFound(msg) => (StatusCode::NOT_FOUND, "404", msg),
-            AppError::DatabaseError(e) => {
-                // Sembunyikan detail teknis di log, tampilkan pesan umum di response
-                tracing::error!("Database Error: {:?}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "500",
-                    "Masalah koneksi database".to_string(),
-                )
+        match self {
+            AppError::ValidationFields { message, errors } => {
+                let body = Json(json!({
+                    "success": false,
+                    "message": message,
+                    "errors": errors
+                }));
+                (StatusCode::UNPROCESSABLE_ENTITY, body).into_response()
             }
-            AppError::ValidationError(msg) => (StatusCode::BAD_REQUEST, "422", msg.clone()),
-            AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, "400", msg.clone()),
-            AppError::Generic(msg) => (StatusCode::INTERNAL_SERVER_ERROR, "500", msg.clone()),
-            AppError::Unauthorized => (
-                StatusCode::UNAUTHORIZED,
-                "401",
-                "Anda harus login terlebih dahulu".to_string(),
-            ),
-            AppError::Forbidden(msg) => (
-                StatusCode::FORBIDDEN,
-                "403",
-                msg,
-            ),
-            AppError::InternalServerError => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "500",
-                "Kesalahan internal server".to_string(),
-            ),
-        };
+            other => {
+                let (status, message) = match other {
+                    AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
+                    AppError::DatabaseError(e) => {
+                        // Sembunyikan detail teknis di log, tampilkan pesan umum di response
+                        tracing::error!("Database Error: {:?}", e);
+                        (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "Masalah koneksi database".to_string(),
+                        )
+                    }
+                    AppError::ValidationError(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg),
+                    AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg),
+                    AppError::Generic(msg) => {
+                        tracing::error!("Application Generic Error: {}", msg);
+                        (StatusCode::INTERNAL_SERVER_ERROR, msg)
+                    }
+                    AppError::Unauthorized => (
+                        StatusCode::UNAUTHORIZED,
+                        "Anda harus login terlebih dahulu".to_string(),
+                    ),
+                    AppError::Forbidden(msg) => (StatusCode::FORBIDDEN, msg),
+                    AppError::InternalServerError => {
+                        tracing::error!("Internal Server Error");
+                        (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "Kesalahan internal server".to_string(),
+                        )
+                    }
+                    AppError::ValidationFields { .. } => unreachable!(),
+                };
 
-        let body = Json(json!({
-            "metaData": {
-                "code": code,
-                "message": message
-            },
-            "response": null
-        }));
+                let body = Json(json!({
+                    "success": false,
+                    "error": message
+                }));
 
-        (status, body).into_response()
+                (status, body).into_response()
+            }
+        }
     }
 }
+
+/// Type alias ergonomis untuk Service Layer yang mengembalikan domain result atau `AppError`.
+pub type ServiceResult<T> = std::result::Result<T, AppError>;
 
 impl From<String> for AppError {
     fn from(error: String) -> Self {
         AppError::Generic(error)
+    }
+}
+
+impl From<validator::ValidationErrors> for AppError {
+    fn from(err: validator::ValidationErrors) -> Self {
+        use crate::core::validation::Validatable;
+        AppError::ValidationFields {
+            message: "Validasi gagal.".to_string(),
+            errors: err.to_map(),
+        }
     }
 }
 

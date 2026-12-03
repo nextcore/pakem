@@ -74,13 +74,140 @@ where
     }
 }
 
+fn extract_query_val(uri: &axum::http::Uri, key: &str) -> Option<String> {
+    let q = uri.query()?;
+    url::form_urlencoded::parse(q.as_bytes())
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.into_owned())
+}
+
+fn extract_page(uri: &axum::http::Uri) -> usize {
+    extract_query_val(uri, "page")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(1)
+        .max(1)
+}
+
+fn extract_per_page(uri: &axum::http::Uri, default_per_page: usize) -> usize {
+    extract_query_val(uri, "per_page")
+        .or_else(|| extract_query_val(uri, "limit"))
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(default_per_page)
+        .max(1)
+}
+
+fn deserialize_query<T: serde::de::DeserializeOwned>(uri: &axum::http::Uri) -> Result<T, AppError> {
+    let q = uri.query().unwrap_or("");
+    serde_urlencoded::from_str(q)
+        .map_err(|e| AppError::BadRequest(format!("Format query parameter tidak valid: {}", e)))
+}
+
+fn resp_json<T: serde::Serialize>(value: T) -> PakemResult {
+    Ok(axum::Json(value).into_response())
+}
+
+fn resp_ok<T: serde::Serialize>(data: T) -> PakemResult {
+    Ok(axum::Json(serde_json::json!({
+        "success": true,
+        "data": data
+    }))
+    .into_response())
+}
+
+fn resp_success<T: serde::Serialize>(data: T, message: &str) -> PakemResult {
+    Ok(axum::Json(serde_json::json!({
+        "success": true,
+        "message": message,
+        "data": data
+    }))
+    .into_response())
+}
+
+fn resp_created<T: serde::Serialize>(data: T) -> PakemResult {
+    Ok((
+        axum::http::StatusCode::CREATED,
+        axum::Json(serde_json::json!({
+            "success": true,
+            "data": data
+        })),
+    )
+        .into_response())
+}
+
+fn resp_created_with<T: serde::Serialize>(data: T, message: &str) -> PakemResult {
+    Ok((
+        axum::http::StatusCode::CREATED,
+        axum::Json(serde_json::json!({
+            "success": true,
+            "message": message,
+            "data": data
+        })),
+    )
+        .into_response())
+}
+
+fn resp_no_content() -> PakemResult {
+    Ok(axum::http::StatusCode::NO_CONTENT.into_response())
+}
+
+fn resp_error(status: axum::http::StatusCode, message: &str) -> PakemResult {
+    Ok((
+        status,
+        axum::Json(serde_json::json!({
+            "success": false,
+            "error": message
+        })),
+    )
+        .into_response())
+}
+
+fn resp_unprocessable<E: serde::Serialize>(errors: E, message: &str) -> PakemResult {
+    Ok((
+        axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+        axum::Json(serde_json::json!({
+            "success": false,
+            "message": message,
+            "errors": errors
+        })),
+    )
+        .into_response())
+}
+
+fn resp_paginate<T: serde::Serialize>(
+    paginator: crate::database::orm::LengthAwarePaginator<T>,
+) -> PakemResult {
+    Ok(axum::Json(serde_json::json!({
+        "success": true,
+        "data": paginator.items,
+        "meta": {
+            "total": paginator.total,
+            "current_page": paginator.current_page,
+            "last_page": paginator.last_page,
+            "per_page": paginator.per_page
+        }
+    }))
+    .into_response())
+}
+
 impl ApiRequest {
     pub fn db(&self) -> &crate::database::connection::DatabasePool {
         self.state.db()
     }
 
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name).and_then(|v| v.to_str().ok())
+    }
+
     pub fn param(&self, name: &str) -> Option<&str> {
         self.params.get(name).map(String::as_str)
+    }
+
+    pub fn param_as<T: std::str::FromStr>(&self, key: &str) -> Option<T> {
+        self.param(key).and_then(|s| s.parse::<T>().ok())
+    }
+
+    pub fn id(&self) -> Option<i64> {
+        self.param_as::<i64>("id")
     }
 
     pub fn id_or_fail(&self) -> Result<i64, crate::core::error::AppError> {
@@ -90,8 +217,119 @@ impl ApiRequest {
             .ok_or_else(|| crate::core::error::AppError::BadRequest("Invalid or missing ID".to_string()))
     }
 
+    pub fn query_val(&self, key: &str) -> Option<String> {
+        extract_query_val(&self.uri, key)
+    }
+
+    pub fn page(&self) -> usize {
+        extract_page(&self.uri)
+    }
+
+    pub fn per_page(&self, default_per_page: usize) -> usize {
+        extract_per_page(&self.uri, default_per_page)
+    }
+
+    pub fn pagination(&self) -> (usize, usize) {
+        (self.page(), self.per_page(10))
+    }
+
+    pub fn query<T: serde::de::DeserializeOwned>(&self) -> Result<T, AppError> {
+        deserialize_query(&self.uri)
+    }
+
+    pub fn user(&self) -> Option<&AuthUser> {
+        self.user.as_ref()
+    }
+
+    pub fn user_id(&self) -> Option<i64> {
+        self.user.as_ref().and_then(|u| u.sub.parse::<i64>().ok())
+    }
+
+    pub fn user_id_or_fail(&self) -> Result<i64, AppError> {
+        self.user_id().ok_or(AppError::Unauthorized)
+    }
+
+    pub fn is_authenticated(&self) -> bool {
+        self.user.is_some()
+    }
+
+    pub fn can(&self, permission: &str) -> bool {
+        self.user.as_ref().map(|u| u.can(permission)).unwrap_or(false)
+    }
+
+    pub fn has_role(&self, role: &str) -> bool {
+        self.user.as_ref().map(|u| u.has_role(role)).unwrap_or(false)
+    }
+
+    pub fn authorize(&self, permission: &str) -> Result<(), AppError> {
+        match &self.user {
+            Some(u) if u.can(permission) => Ok(()),
+            Some(_) => Err(AppError::Forbidden(format!("Anda tidak memiliki izin '{}'", permission))),
+            None => Err(AppError::Unauthorized),
+        }
+    }
+
+    pub fn storage(&self) -> &crate::core::storage::Storage {
+        &self.state.storage
+    }
+
+    pub fn cache(&self) -> &crate::core::cache::CacheManager {
+        &self.state.cache
+    }
+
+    pub fn queue(&self) -> &crate::core::queue::QueueManager {
+        &self.state.queue
+    }
+
+    pub fn json<T: serde::Serialize>(&self, value: T) -> PakemResult {
+        resp_json(value)
+    }
+
     pub fn ok<T: serde::Serialize>(&self, data: T) -> PakemResult {
-        Ok(axum::Json(serde_json::json!({ "success": true, "data": data })).into_response())
+        resp_ok(data)
+    }
+
+    pub fn success<T: serde::Serialize>(&self, data: T, message: &str) -> PakemResult {
+        resp_success(data, message)
+    }
+
+    pub fn created<T: serde::Serialize>(&self, data: T) -> PakemResult {
+        resp_created(data)
+    }
+
+    pub fn created_with<T: serde::Serialize>(&self, data: T, message: &str) -> PakemResult {
+        resp_created_with(data, message)
+    }
+
+    pub fn no_content(&self) -> PakemResult {
+        resp_no_content()
+    }
+
+    pub fn not_found(&self, message: &str) -> PakemResult {
+        resp_error(axum::http::StatusCode::NOT_FOUND, message)
+    }
+
+    pub fn bad_request(&self, message: &str) -> PakemResult {
+        resp_error(axum::http::StatusCode::BAD_REQUEST, message)
+    }
+
+    pub fn unauthorized(&self, message: &str) -> PakemResult {
+        resp_error(axum::http::StatusCode::UNAUTHORIZED, message)
+    }
+
+    pub fn forbidden(&self, message: &str) -> PakemResult {
+        resp_error(axum::http::StatusCode::FORBIDDEN, message)
+    }
+
+    pub fn unprocessable<E: serde::Serialize>(&self, errors: E, message: &str) -> PakemResult {
+        resp_unprocessable(errors, message)
+    }
+
+    pub fn paginate<T: serde::Serialize>(
+        &self,
+        paginator: crate::database::orm::LengthAwarePaginator<T>,
+    ) -> PakemResult {
+        resp_paginate(paginator)
     }
 }
 
@@ -536,35 +774,17 @@ impl Request {
 
     /// Ambil nilai query string berdasarkan nama key (misal: ?search=budi).
     pub fn query_val(&self, key: &str) -> Option<String> {
-        let q = self.uri.query()?;
-        for pair in q.split('&') {
-            let mut parts = pair.splitn(2, '=');
-            if let Some(k) = parts.next() {
-                if k == key {
-                    let v = parts.next().unwrap_or("");
-                    let decoded = v.replace('+', " ");
-                    return Some(decoded);
-                }
-            }
-        }
-        None
+        extract_query_val(&self.uri, key)
     }
 
     /// Ambil nomor halaman dari query parameter `?page=X` (default: 1).
     pub fn page(&self) -> usize {
-        self.query_val("page")
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(1)
-            .max(1)
+        extract_page(&self.uri)
     }
 
     /// Ambil jumlah per halaman dari query parameter `?per_page=X` atau `?limit=X` (default: default_per_page).
     pub fn per_page(&self, default_per_page: usize) -> usize {
-        self.query_val("per_page")
-            .or_else(|| self.query_val("limit"))
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(default_per_page)
-            .max(1)
+        extract_per_page(&self.uri, default_per_page)
     }
 
     /// Shortcut mengambil tuple (page, per_page) untuk paginasi instan ala Laravel.
@@ -575,8 +795,7 @@ impl Request {
 
     /// Deserialize seluruh query string ke dalam struct bertipe T.
     pub fn query<T: serde::de::DeserializeOwned>(&self) -> Result<T, AppError> {
-        let q = self.uri.query().unwrap_or("");
-        serde_urlencoded::from_str(q).map_err(|e| AppError::BadRequest(format!("Format query parameter tidak valid: {}", e)))
+        deserialize_query(&self.uri)
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -585,139 +804,67 @@ impl Request {
 
     /// Shortcut untuk mengembalikan JSON response secara instan.
     pub fn json<T: serde::Serialize>(&self, value: T) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok(axum::Json(value).into_response())
+        resp_json(value)
     }
 
     /// Mengembalikan response JSON standar HTTP 200 OK:
     /// `{ "success": true, "data": ... }`
     pub fn ok<T: serde::Serialize>(&self, data: T) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok(axum::Json(serde_json::json!({
-            "success": true,
-            "data": data
-        })).into_response())
+        resp_ok(data)
     }
 
     /// Mengembalikan response JSON HTTP 200 OK dengan pesan sukses kustom:
     /// `{ "success": true, "message": "...", "data": ... }`
     pub fn success<T: serde::Serialize>(&self, data: T, message: &str) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok(axum::Json(serde_json::json!({
-            "success": true,
-            "message": message,
-            "data": data
-        })).into_response())
+        resp_success(data, message)
     }
 
     /// Mengembalikan response JSON HTTP 201 Created:
     /// `{ "success": true, "data": ... }`
     pub fn created<T: serde::Serialize>(&self, data: T) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok((
-            axum::http::StatusCode::CREATED,
-            axum::Json(serde_json::json!({
-                "success": true,
-                "data": data
-            }))
-        ).into_response())
+        resp_created(data)
     }
 
     /// Mengembalikan response JSON HTTP 201 Created dengan pesan:
     pub fn created_with<T: serde::Serialize>(&self, data: T, message: &str) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok((
-            axum::http::StatusCode::CREATED,
-            axum::Json(serde_json::json!({
-                "success": true,
-                "message": message,
-                "data": data
-            }))
-        ).into_response())
+        resp_created_with(data, message)
     }
 
     /// Mengembalikan response HTTP 204 No Content
     pub fn no_content(&self) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok(axum::http::StatusCode::NO_CONTENT.into_response())
+        resp_no_content()
     }
 
     /// Mengembalikan response JSON HTTP 404 Not Found:
     /// `{ "success": false, "error": "..." }`
     pub fn not_found(&self, message: &str) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok((
-            axum::http::StatusCode::NOT_FOUND,
-            axum::Json(serde_json::json!({
-                "success": false,
-                "error": message
-            }))
-        ).into_response())
+        resp_error(axum::http::StatusCode::NOT_FOUND, message)
     }
 
     /// Mengembalikan response JSON HTTP 400 Bad Request:
     /// `{ "success": false, "error": "..." }`
     pub fn bad_request(&self, message: &str) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok((
-            axum::http::StatusCode::BAD_REQUEST,
-            axum::Json(serde_json::json!({
-                "success": false,
-                "error": message
-            }))
-        ).into_response())
+        resp_error(axum::http::StatusCode::BAD_REQUEST, message)
     }
 
     /// Mengembalikan response JSON HTTP 401 Unauthorized
     pub fn unauthorized(&self, message: &str) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok((
-            axum::http::StatusCode::UNAUTHORIZED,
-            axum::Json(serde_json::json!({
-                "success": false,
-                "error": message
-            }))
-        ).into_response())
+        resp_error(axum::http::StatusCode::UNAUTHORIZED, message)
     }
 
     /// Mengembalikan response JSON HTTP 403 Forbidden
     pub fn forbidden(&self, message: &str) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok((
-            axum::http::StatusCode::FORBIDDEN,
-            axum::Json(serde_json::json!({
-                "success": false,
-                "error": message
-            }))
-        ).into_response())
+        resp_error(axum::http::StatusCode::FORBIDDEN, message)
     }
 
     /// Mengembalikan response JSON HTTP 422 Unprocessable Entity (Validasi error)
     pub fn unprocessable<E: serde::Serialize>(&self, errors: E, message: &str) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok((
-            axum::http::StatusCode::UNPROCESSABLE_ENTITY,
-            axum::Json(serde_json::json!({
-                "success": false,
-                "message": message,
-                "errors": errors
-            }))
-        ).into_response())
+        resp_unprocessable(errors, message)
     }
 
     /// Mengembalikan response JSON data paginasi bergaya Laravel:
     /// `{ "success": true, "data": [...], "meta": { "total": ..., "current_page": ..., "last_page": ..., "per_page": ... } }`
     pub fn paginate<T: serde::Serialize>(&self, paginator: crate::database::orm::LengthAwarePaginator<T>) -> PakemResult {
-        use axum::response::IntoResponse;
-        Ok(axum::Json(serde_json::json!({
-            "success": true,
-            "data": paginator.items,
-            "meta": {
-                "total": paginator.total,
-                "current_page": paginator.current_page,
-                "last_page": paginator.last_page,
-                "per_page": paginator.per_page
-            }
-        })).into_response())
+        resp_paginate(paginator)
     }
 }

@@ -25,6 +25,18 @@ impl Validatable for ValidationErrors {
                             }
                         }
                         "required" => "Field ini wajib diisi.".into(),
+                        "url" => "Format URL tidak valid.".into(),
+                        "range" => {
+                            if let (Some(min), Some(max)) = (error.params.get("min"), error.params.get("max")) {
+                                format!("Nilai harus antara {} dan {}.", min, max).into()
+                            } else if let Some(min) = error.params.get("min") {
+                                format!("Nilai minimal {}.", min).into()
+                            } else if let Some(max) = error.params.get("max") {
+                                format!("Nilai maksimal {}.", max).into()
+                            } else {
+                                "Nilai di luar batas yang diizinkan.".into()
+                            }
+                        }
                         "unique" => "Data ini sudah terdaftar.".into(),
                         "must_match" => "Konfirmasi tidak cocok.".into(),
                         _ => format!("Field {} tidak valid.", field).into(),
@@ -56,21 +68,28 @@ impl<T, S> FromRequest<S> for ValidatedJson<T>
 where
     T: DeserializeOwned + Validate,
     S: Send + Sync,
-    Json<T>: FromRequest<S>,
+    Json<T>: FromRequest<S, Rejection = axum::extract::rejection::JsonRejection>,
 {
     type Rejection = crate::core::error::AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
         let value = Json::<T>::from_request(req, state)
             .await
-            .map_err(|_e| {
-                crate::core::error::AppError::BadRequest("Format JSON tidak valid".to_string())
+            .map_err(|e| {
+                tracing::debug!("ValidatedJson rejection: {:?}", e);
+                crate::core::error::AppError::BadRequest(format!(
+                    "Format JSON tidak valid: {}",
+                    e.body_text()
+                ))
             })?
             .0;
 
-        value
-            .validate()
-            .map_err(|e| crate::core::error::AppError::ValidationError(format!("{}", e)))?;
+        value.validate().map_err(|e| {
+            crate::core::error::AppError::ValidationFields {
+                message: "Validasi gagal.".to_string(),
+                errors: e.to_map(),
+            }
+        })?;
 
         Ok(ValidatedJson(value))
     }
@@ -95,7 +114,7 @@ impl<T, S> FromRequest<S> for ValidatedForm<T>
 where
     T: DeserializeOwned + Serialize + Validate + Send + Sync + 'static,
     S: Send + Sync,
-    axum::Form<T>: FromRequest<S>,
+    axum::Form<T>: FromRequest<S, Rejection = axum::extract::rejection::FormRejection>,
 {
     type Rejection = FormValidationRejection;
 
@@ -117,7 +136,13 @@ where
         let req = Request::from_parts(parts, body);
 
         let form_res = axum::Form::<T>::from_request(req, state).await;
-        let value = form_res.ok().map(|axum::Form(v)| v);
+        let value = match form_res {
+            Ok(axum::Form(v)) => Some(v),
+            Err(e) => {
+                tracing::debug!("ValidatedForm deserialization failed: {}", e.body_text());
+                None
+            }
+        };
 
         if let Some(value) = value {
             if let Err(e) = value.validate() {

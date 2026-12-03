@@ -1,7 +1,7 @@
 # 🤖 Pakem Framework — Developer & AI Agent Guidelines
 
 > **Visi Inti Pakem Framework:**  
-> *"Look like Laravel, Run at Rust Speed. Menenun mahakarya perangkat lunak modern dengan ketelitian canting dan kekuatan pakem berkecepatan Rust."*
+> _"Look like Laravel, Run at Rust Speed. Menenun mahakarya perangkat lunak modern dengan ketelitian canting dan kekuatan pakem berkecepatan Rust."_
 
 Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent (Antigravity, Cursor, Copilot, dsb.) dan developer manusia yang menulis, memperbarui, atau melakukan porting kode pada proyek Pakem Framework (`pakem-rs`).
 
@@ -9,9 +9,9 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 
 ## 🏛️ 1. Prinsip Utama Desain Kode
 
-1. **Laravel Elegance**: Sintaks harus ekspresif, ringkas, bersih (*human-readable*), dan deklaratif. Hindari kode bertele-tele (*boilerplate*) yang menghambat kecepatan berpikir developer.
+1. **Laravel Elegance**: Sintaks harus ekspresif, ringkas, bersih (_human-readable_), dan deklaratif. Hindari kode bertele-tele (_boilerplate_) yang menghambat kecepatan berpikir developer.
 2. **Rust Raw Speed & Safety**: Menggunakan Tokio async runtime, Axum engine, dan zero-cost abstractions tanpa Garbage Collector.
-3. **Convention over Configuration (Pakem)**: Menghadirkan *Batteries-Included Framework* di mana ORM, Blade view, autentikasi, router, WebSocket, scheduler, dan queue sudah terintegrasi secara harmonis.
+3. **Convention over Configuration (Pakem)**: Menghadirkan _Batteries-Included Framework_ di mana ORM, Blade view, autentikasi, router, WebSocket, scheduler, dan queue sudah terintegrasi secara harmonis.
 4. **Artisan Tooling (Canting)**: CLI `canting` mempermudah seluruh kebutuhan scaffolding, migrasi, dan pengujian.
 
 ---
@@ -19,14 +19,17 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 ## 🎮 2. Rules untuk Controller (`src/app/controllers/`)
 
 ### A. Wajib Menggunakan Unified `Request` Bundle
+
 - **DILARANG KERAS** menggunakan puluhan extractor mentah Axum (`State(state)`, `Path(id)`, `Query(q)`, `Session(s)`, `CsrfToken`, dsb.) pada controller aplikasi.
 - **WAJIB** menggunakan satu parameter tunggal: `req: Request` (dari `pakem::prelude::*`).
 
 ### B. Standardisasi Return Type
+
 - **Controller Halaman Web (HTML View)**:
   - **WAJIB** mengembalikan `impl IntoResponse`.
   - **WAJIB** merender view menggunakan `View::make("nama.view").with("kunci", nilai)...render(req).await` (Bebas tanda ampersand `&` yang merepotkan).
   - Contoh:
+
     ```rust
     pub async fn index(req: Request) -> impl IntoResponse {
         let user = req.user.clone().expect("Unauthorized");
@@ -62,10 +65,12 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
     ```
 
 ### C. Validasi Input Otomatis
-- Form Web: Gunakan `ValidatedForm<T>`. Jika validasi gagal, engine Pakem otomatis me-redirect balik dengan flash error dan input lama (*old input*).
+
+- Form Web: Gunakan `ValidatedForm<T>`. Jika validasi gagal, engine Pakem otomatis me-redirect balik dengan flash error dan input lama (_old input_).
 - REST API: Gunakan `ValidatedJson<T>`. Jika validasi gagal, engine otomatis mengembalikan HTTP 422 Unprocessable Entity berformat JSON.
 
 ### D. Akses Data Kontekstual via `Request`
+
 - Akses Database: `req.db()` atau `req.db_arc()`.
 - Akses User Login: `req.user` atau `req.user()`.
 - Akses Path ID: `let id = req.id_or_fail()?;`.
@@ -73,11 +78,17 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 - Akses Paginasi: `let (page, per_page) = req.pagination();`.
 - Akses Storage: `req.storage()`.
 - Akses Mailer: `req.mail()`.
-- Redirect Flluen: `req.redirect("/dashboard").with_success("Sukses!").go(&req).await`.
+- Redirect Fluen: `req.redirect("/dashboard").with_success("Sukses!").go(req).await` (tanpa `&`).
+- Upload Gambar/File: `form.store_image(req.storage(), "avatar", "avatars", 2, Some((300, 300))).await` (tanpa `&`).
 
 ---
 
-## 🗄️ 3. Rules untuk Model & ORM (`src/app/models/`)
+## 🗄️ 3. Rules untuk Model & ORM (`src/app/models/`) — Eloquent-First
+
+> **Kebijakan Utama Akses Data (Eloquent vs Query Builder):**
+>
+> 1. **Selalu utamakan Eloquent (`PakemModel`)** sebagai standar utama pembuatan CRUD, starter, dan aplikasi bisnis agar kode ekspresif, aman, dan mudah dirawat.
+> 2. **Gunakan Query Builder (`DB::table("...")` / `NativeQueryBuilder`)** hanya jika membutuhkan **kecepatan super** (zero-overhead / bulk analytical queries) atau query SQL kustom yang kompleks.
 
 1. **Macro Derivation**:
    Setiap entitas model **WAJIB** menambahkan derive:
@@ -106,6 +117,7 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
    ```
 3. **One-Line Relationships**:
    Definisikan relasi antar model secara deklaratif dalam 1 baris:
+
    ```rust
    // Di dalam model User
    has_many!(Post, "user_id");
@@ -115,6 +127,7 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
    // Di dalam model Post
    belongs_to!(User, "user_id");
    ```
+
 4. **Cegah Masalah N+1 Query**:
    Selalu gunakan eager loading `.with("relation_name")` saat mengambil data relasi untuk koleksi:
    ```rust
@@ -122,28 +135,41 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
    ```
 5. **Model Factory & Faker (Testing & Seeding)**:
    Gunakan Model Factory (`canting make:factory <Model>Factory`) untuk keperluan seeding data dan unit testing. Manfaatkan generator `Faker` untuk membangkitkan data realistis Indonesia (nama, telepon, email, alamat, rupiah) dengan method chaining yang fluen:
+
    ```rust
    User::factory().count(50).state(|u| u.is_active = true).create(req.db()).await?;
    ```
+
+6. **Pola Standar Pembuatan CRUD Lengkap (Eloquent + Controller + View)**:
+   Saat AI atau developer membuat fitur CRUD baru (baik di proyek baru/starter maupun modul baru), ikuti pola baku berikut:
+   - **Model (`PakemModel`)**: Definisikan struct dengan `#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]` dan `#[table("...")]`.
+   - **Controller (`req: Request`)**:
+     - `index`: `let items = Item::query(req.db()).order_by("id", "DESC").get().await.unwrap_or_default();` lalu `View::make("items.index").with("items", items).render(req).await`.
+     - `store`: Validasi input (atau `PakemMultipart` jika ada upload gambar dengan `form.store_image(req.storage(), "image", "items", 2, None).await`), simpan dengan `item.save(req.db()).await`, lalu `req.redirect("/items").with_success("Berhasil disimpan!").go(req).await`.
+     - `update`: Ambil `let id = req.id_or_fail()?;`, cari dengan `Item::find(req.db(), id).await?`, perbarui field, `.save(req.db()).await`, lalu `.go(req).await`.
+     - `destroy`: Cari dengan `let item = Item::find(req.db(), id).await?.or_404("Tidak ditemukan")?;`, hapus via `item.delete(req.db()).await?`, lalu `req.redirect("/items").with_success("Berhasil dihapus!").go(req).await`.
+   - **View (`.blade.rs`)**: Gunakan sintaks bersih tanpa `$` (`@foreach(items as item)`, `{{ item.name }}`), form `POST` wajib `@csrf`, dan `@method('PUT')`/`@method('DELETE')` untuk update/hapus.
 
 ---
 
 ## 🎨 4. Rules untuk View (Blade Engine — `resources/views/`)
 
-1. **Pure Native Blade**:
+1. **Pure Native Blade (Konsisten Tanpa `$`, Opsional `$`)**:
    - File template bertipe `.blade.rs` dan disimpan di bawah folder `resources/views/`.
+   - **Gaya Utama (Rust-style tanpa `$`)**: Tulis variabel dan ekspresi tanpa `$` agar konsisten dengan Controller (`{{ title }}`, `{{ user.name }}`, `@if(is_active)`).
+   - **Kompatibilitas PHP-style**: Tanda `$` (`{{ $title }}`) bersifat **opsional** dan tetap didukung penuh jika developer lebih nyaman dengan gaya PHP/Laravel.
    - Hindari logika bisnis berat di dalam view. View hanya bertugas untuk presentasi data.
 2. **Pewarisan Layout**:
    - Selalu gunakan `@extends('layouts.app')`, `@section('content')`, dan `@yield('content')`.
 3. **Looping & Kontrol Alur**:
-   - Gunakan `@foreach($items as $item)` dan manfaatkan objek `$loop` (`$loop.index`, `$loop.first`, `$loop.last`).
+   - Gunakan `@foreach(items as item)` dan manfaatkan objek `loop` (`loop.index`, `loop.first`, `loop.last`).
    - Gunakan `@if`, `@elseif`, `@else`, `@endif`.
    - Gunakan `@auth` / `@guest` untuk kontrol tampilan berbasis status login.
 4. **Pipeline Filter**:
-   - Manfaatkan operator pipa `|` untuk formatting: `{{ $nominal | rupiah }}`, `{{ $title | slug | uppercase }}`.
+   - Manfaatkan operator pipa `|` untuk formatting: `{{ nominal | rupiah }}`, `{{ title | slug | uppercase }}`.
 5. **Sandbox & Script Integration**:
-   - Delegasikan pemrosesan plugin pihak ketiga dengan `@wasm('plugin', 'func', $arg)`.
-   - Delegasikan logika skrip dinamis dengan `@eval_is('skrip.is', 'func', $arg)`.
+   - Delegasikan pemrosesan plugin pihak ketiga dengan `@wasm('plugin', 'func', arg)`.
+   - Delegasikan logika skrip dinamis dengan `@eval_is('skrip.is', 'func', arg)`.
 6. **Form Security**:
    - Setiap form HTML ber-method `POST` **WAJIB** menyertakan direktif `@csrf`.
    - Gunakan `@method('PUT')` atau `@method('DELETE')` untuk spoofing HTTP method.
@@ -157,6 +183,7 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 2. **Desain Service**:
    - Service harus berorientasi domain, asinkron (`async fn`), dan mengembalikan `Result<T, AppError>`.
    - Contoh:
+
      ```rust
      pub struct OrderService;
 
@@ -192,7 +219,7 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 
 ## 🛡️ 8. Perlindungan Data, Privasi & AI Governance (Vibe Coding Guidelines)
 
-Ketika tim atau developer menggunakan AI Agent (Antigravity, Cursor, Copilot, Windsurf, dsb.) untuk *vibe coding*, pedoman keamanan berikut **WAJIB** dipatuhi:
+Ketika tim atau developer menggunakan AI Agent (Antigravity, Cursor, Copilot, Windsurf, dsb.) untuk _vibe coding_, pedoman keamanan berikut **WAJIB** dipatuhi:
 
 1. **Gunakan `.gitignore` dan File Ignore Khusus AI (`.aiignore`, `.cursorignore`)**:
    - Pastikan file `.env`, sertifikat (`.pem`, `.key`, `.pfx`), folder dump database (`.sql`, `.dump`), dan isi `storage/` selalu di-ignore agar tidak ikut terindeks atau terbaca oleh context engine AI.
@@ -201,9 +228,9 @@ Ketika tim atau developer menggunakan AI Agent (Antigravity, Cursor, Copilot, Wi
 3. **Atur Mode Persetujuan Agen (Approval Mode / Human-in-the-loop)**:
    - Dilarang mengaktifkan mode auto-run tanpa pengawasan untuk perintah krusial (seperti migrasi database destruktif, penghapusan file/direktori, atau modifikasi file kredensial). Selalu minta persetujuan manual developer sebelum mengeksekusi operasi terminal berisiko.
 4. **Cek Pengaturan Privasi Akun AI**:
-   - Masuk ke pengaturan akun IDE/AI yang terhubung dan pastikan opsi penyimpanan riwayat (*history retention*) atau penggunaan data kode untuk pelatihan model (*model training / training opt-out*) sudah dinonaktifkan sesuai standar privasi perusahaan.
+   - Masuk ke pengaturan akun IDE/AI yang terhubung dan pastikan opsi penyimpanan riwayat (_history retention_) atau penggunaan data kode untuk pelatihan model (_model training / training opt-out_) sudah dinonaktifkan sesuai standar privasi perusahaan.
 5. **Gunakan Model Lokal untuk Kode Super Rahasia**:
-   - Untuk modul berlisensi tertutup, logika bisnis inti (*core secret IP*), atau perbankan yang tidak boleh meninggalkan intranet lokal, hubungkan IDE dengan model lokal (misal via Ollama atau LM Studio) sehingga seluruh pemrosesan inferensi berjalan 100% di mesin internal.
+   - Untuk modul berlisensi tertutup, logika bisnis inti (_core secret IP_), atau perbankan yang tidak boleh meninggalkan intranet lokal, hubungkan IDE dengan model lokal (misal via Ollama atau LM Studio) sehingga seluruh pemrosesan inferensi berjalan 100% di mesin internal.
 
 ---
 
@@ -234,4 +261,4 @@ Bagi seluruh AI Agent dan developer manusia, **WAJIB** mematuhi protokol berikut
 
 ---
 
-*Pakem Framework: Keringat performa Rust di balik keindahan dan kemudahan Laravel.*
+_Pakem Framework: Keringat performa Rust di balik keindahan dan kemudahan Pakem._

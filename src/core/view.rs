@@ -46,6 +46,15 @@ impl ViewEngine {
         }
     }
 
+    /// Buat `ViewEngine` dari instance `BladeEngine` kustom (berguna untuk pengujian/in-memory templates).
+    pub fn from_engine(engine: BladeEngine, lang: Option<Arc<crate::core::i18n::LangManager>>) -> Self {
+        Self {
+            inner: Arc::new(engine),
+            template_cache: Arc::new(TemplateCache::new(CacheMode::Development)),
+            lang,
+        }
+    }
+
     /// Render template dengan context data melalui `TemplateCache` V2.
     pub fn render(&self, template_name: &str, context: &BladeContext) -> String {
         match self
@@ -268,5 +277,39 @@ impl axum::response::IntoResponse for ViewResponse {
         } else {
             axum::response::Html(self.html).into_response()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::core::blade::{BladeContext, BladeEngine};
+
+    #[test]
+    fn blade_supports_both_rust_style_without_dollar_and_php_style_with_dollar() {
+        let mut engine = BladeEngine::new();
+        engine.templates.insert(
+            "no_dollar.blade.rs".to_string(),
+            "<h1>{{ title }}</h1>@foreach(items as item)@if(item.active)<span>{{ loop.iteration }}:{{ item.name }}</span>@endif@endforeach".to_string(),
+        );
+        engine.templates.insert(
+            "with_dollar.blade.rs".to_string(),
+            "<h1>{{ $title }}</h1>@foreach($items as $item)@if($item.active)<span>{{ $loop.iteration }}:{{ $item.name }}</span>@endif@endforeach".to_string(),
+        );
+
+        let mut ctx = BladeContext::new();
+        ctx.insert("title", "Daftar");
+        ctx.insert(
+            "items",
+            serde_json::json!([
+                {"name": "Satu", "active": true},
+                {"name": "Dua", "active": false}
+            ]),
+        );
+
+        let out_no_dollar = engine.render("no_dollar", &ctx);
+        let out_with_dollar = engine.render("with_dollar", &ctx);
+
+        assert_eq!(out_no_dollar, "<h1>Daftar</h1><span>1:Satu</span>");
+        assert_eq!(out_no_dollar, out_with_dollar);
     }
 }

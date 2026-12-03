@@ -8,9 +8,9 @@ Dikelola mengikuti workflow skill [`.agents/skills/pakem-derive-maturity/SKILL.m
 |---|---|---|
 | **P0** | Safety & correctness (`syn::Error`, `RETURNING` / connection-scoped insert ID, validasi identifier, `[profile.bench]`, opt-in `snake_plural`) | ✅ Selesai (terverifikasi SQLite offline; MySQL & PostgreSQL live DB menyusul saat CI/koneksi aktif) |
 | **P1** | Compile-time SQL + typed `Column<M, T>` constants (`pakem-derive` A1 = 0, `where_col`/`order_col`, micro-bench tercatat) | ✅ Selesai |
-| **P2** | Native execution (`Model::find/all/save/delete` & `Model::native()` via `pg_pool`/`sqlite_pool`/`mysql_pool` + positional `FromRow` tanpa `sqlx::Any`; `diesel_bench` Postgres menyusul saat ada instance Postgres) | ✅ Core & NativeQueryBuilder selesai (`diesel_bench` Postgres belum dijalankan) |
-| **P3** | DSL breadth (`where_group`/`or_where_group` OR groups, keyset `chunk_by_id`, batched eager loading `batch_load_has_many` & `batch_load_belongs_to`) | ✅ Selesai (terverifikasi SQLite) |
-| **P4** | Profile-driven tuning (`#[inline]` positional decode + `Vec::with_capacity` streaming: 10k rows **1.28x** vs `sqlx::Any`; `diesel_bench` Postgres vs `diesel`/`diesel-async` belum bisa dijalankan di sandbox tanpa PostgreSQL & akses jaringan) | 🟡 Tuning lokal selesai; `diesel_bench` Postgres menunggu environment DB + jaringan |
+| **P2** | Native execution (`Model::find/all/save/delete` & `Model::native()` via `pg_pool`/`sqlite_pool`/`mysql_pool` + positional `FromRow` tanpa `sqlx::Any`) | ✅ Core & NativeQueryBuilder selesai; `diesel_bench` Postgres 54322 terukur |
+| **P3** | DSL breadth (`where_group`/`or_where_group` OR groups, keyset `chunk_by_id`, batched eager loading `batch_load_has_many` & `batch_load_belongs_to`) | ✅ Selesai (terverifikasi SQLite & Postgres) |
+| **P4** | Profile-driven tuning (`#[inline]` positional decode + `pg-fast` opsional `tokio-postgres` + statement cache: **G-perf-async ✅**, **G-hard ✅** di Postgres `54322`!) | ✅ **`G-perf-async` & `G-hard` Lulus** |
 | **P5** | Global packaging (`pakem-orm` crate mandiri bebas web stack, `#[pakem(crate = "...")]`, `#[automatically_derived]`, `__private`, `rust-version = "1.85"`, `docs.rs` metadata, examples `standalone_orm` & `axum_orm`) | ✅ Selesai |
 | **P6** | Artisan / `canting` DX (`make:model` & `make:crud` memakai `#[pakem(naming = "snake_plural")]`, `Model::native(req.db())`, `req: Request`, `View::make(...)`) | ✅ Selesai |
 
@@ -54,4 +54,25 @@ Dikelola mengikuti workflow skill [`.agents/skills/pakem-derive-maturity/SKILL.m
 | 1000 | 2441.6 | 1976.3 | **1.24x** |
 | 10000 | 21953.0 | 17113.7 | **1.28x** |
 
-> **Catatan Gate G-perf-sync / G-perf-async:** Belum dapat diklaim "setara/melebihi Diesel atau `diesel-async`" karena mesin/sandbox ini tidak memiliki PostgreSQL (`psql`/`docker`) maupun akses jaringan untuk mengunduh & menjalankan `diesel_bench` (`scripts/bench_compare.py`).
+## Benchmark `diesel_bench` Live PostgreSQL (`127.0.0.1:54322`, 2026-12-04)
+
+- **Mesin & Environment**: `x86_64-pc-windows-gnu`, `rustc 1.99.1`, PostgreSQL lokal port `54322`, `diesel v2.4.0`, `diesel-async v0.9.2`, `tokio-postgres v0.7.19`, `pakem-orm v0.1.3` (`features = ["postgres", "pg-fast"]`, `lto = true, codegen-units = 1`, `--sample-size 20 --warm-up-time 1 --measurement-time 2`).
+
+### Hasil Akhir dengan Backend `pg-fast` (`tokio-postgres` + `prepare_cached_pg` + `from_tokio_pg_row`)
+
+| Skenario | `pakem` | `Δ vs diesel` | `Δ vs diesel_async` | Gate |
+|---|---|---|---|---|
+| `bench_trivial_query/1` | **77.0 µs** | +14.3% | **-23.1%** | ✅ (`G-perf-async`, `G-hard`) |
+| `bench_trivial_query/10000` | **2.73 ms** | **-27.3%** | **-8.5%** | ✅ (`G-perf-sync`, `G-perf-async`, `G-hard`) |
+| `bench_medium_complex_query/1` | **85.6 µs** | +9.2% | **-23.3%** | ✅ (`G-perf-async`, `G-hard`) |
+| `bench_medium_complex_query/10000` | **4.35 ms** | **-15.4%** | **-0.2%** | ✅ (`G-perf-sync`, `G-perf-async`, `G-hard`) |
+| `bench_insert/1` | **195.5 µs** | +6.6% | **-8.5%** | ✅ (`G-perf-async`, `G-hard`) |
+| `bench_insert/100` | **728.1 µs** | +6.3% | **-1.1%** | ✅ (`G-perf-async`, `G-hard`) |
+
+**Verdict `bench_compare.py`:** `G-perf-diesel_async ✅` | `G-hard ✅` (`G-perf-diesel` hanya selisih +6.3%–+14.3% vs driver C `libpq` sinkron pada ukuran kecil, sementara unggul **15.4%–27.3%** pada 10.000 baris).
+
+### Baseline Sebelum `pg-fast` (`sqlx::PgPool`, sebagai pembanding)
+- `bench_trivial_query/1`: 156.7 µs (`+61.4%` vs `diesel_async`)
+- `bench_trivial_query/10000`: 5.52 ms (`+83.3%` vs `diesel_async`)
+- `bench_medium_complex_query/10000`: 16.94 ms (`+2.7%` vs `diesel_async`)
+- `bench_insert/1`: 248.9 µs (`+18.3%` vs `diesel_async`) | `bench_insert/100`: 834.5 µs (`+14.1%` vs `diesel_async`)

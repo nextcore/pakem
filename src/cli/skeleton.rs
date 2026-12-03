@@ -946,10 +946,11 @@ Create a file at `resources/views/about.blade.rs` and write standard HTML:
 ### Step B: Create a Controller Method
 Open `src/app/controllers/welcome_controller.rs` and add a new method:
 ```rust
-pub async fn about(State(state): State<AppState>) -> Html<String> {{
-    let mut ctx = Context::new();
-    ctx.insert("title", "About Us");
-    Html(state.view.render("about.blade.rs", &ctx))
+pub async fn about(req: Request) -> impl IntoResponse {{
+    View::make("about")
+        .with("title", "About Us")
+        .render(req)
+        .await
 }}
 ```
 
@@ -972,6 +973,26 @@ Enjoy building something incredibly fast, secure, and beautiful with **Pakem**!
         name
     );
     fs::write(base.join("README.md"), readme).ok();
+
+    // 14. AGENTS.md — Pedoman AI Agent & Developer untuk proyek starter
+    let agents_md = r#"# 🤖 Pakem Project — AI Agent & Developer Guidelines
+
+## 1. Standar Pembuatan CRUD (Model + Controller + View)
+- **Utamakan Eloquent (`PakemModel`)** untuk seluruh operasi CRUD, relasi, dan keterbacaan kode (`Item::query(req.db())...`, `item.save(req.db()).await`, `Item::find(req.db(), id).await`).
+- **Gunakan Query Builder (`DB::table("...")` / `NativeQueryBuilder`)** hanya jika membutuhkan **kecepatan super** (zero-overhead / agregasi berat) atau query SQL kustom.
+
+## 2. Controller (`src/app/controllers/`)
+- Gunakan satu parameter `req: Request` (dilarang memakai extractor mentah `State(state)`).
+- Render view HTML dengan `View::make("nama.view").with("key", val).render(req).await` (tanpa `&`).
+- Redirect fluen tanpa `&`: `req.redirect("/path").with_success("Sukses!").go(req).await`.
+- Upload gambar tanpa `&`: `form.store_image(req.storage(), "avatar", "avatars", 2, Some((300, 300))).await`.
+
+## 3. Blade View (`resources/views/*.blade.rs`)
+- Gunakan sintaks konsisten **tanpa `$`** ala Rust (`{{ title }}`, `{{ item.name }}`, `@foreach(items as item)`, `@if(is_active)`, `{{ nominal | rupiah }}`).
+- Tanda `$` (`{{ $title }}`) bersifat **opsional** dan tetap didukung jika ingin gaya PHP/Laravel.
+- Form `POST` wajib menyertakan `@csrf` (dan `@method('PUT')` / `@method('DELETE')` untuk update/hapus).
+"#;
+    fs::write(base.join("AGENTS.md"), agents_md).ok();
 }
 
 #[cfg(test)]

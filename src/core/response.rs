@@ -5,7 +5,8 @@ pub use axum::{
 use serde::Serialize;
 use serde_json::json;
 
-/// Wrapper standar untuk respon API Pakem (BPJS VClaim Style)
+/// Wrapper custom opsional untuk respon API bergaya BPJS VClaim (`{ "metaData", "response" }`).
+/// Untuk standar API modern (`{ "success": ... }`), gunakan helper `req.ok()`, `req.created()`, `req.unprocessable()`, dan `AppError`.
 #[derive(Serialize)]
 pub struct ApiResponse<T> {
     pub data: T,
@@ -76,26 +77,26 @@ impl Redirect {
     }
 
     /// Menambahkan pesan sukses
-    pub fn with_success(mut self, message: &str) -> Self {
-        self.flash_success = Some(message.to_string());
+    pub fn with_success(mut self, message: impl AsRef<str>) -> Self {
+        self.flash_success = Some(message.as_ref().to_string());
         self
     }
 
     /// Menambahkan pesan error
-    pub fn with_error(mut self, message: &str) -> Self {
-        self.flash_error = Some(message.to_string());
+    pub fn with_error(mut self, message: impl AsRef<str>) -> Self {
+        self.flash_error = Some(message.as_ref().to_string());
         self
     }
 
     /// Menambahkan pesan info
-    pub fn with_info(mut self, message: &str) -> Self {
-        self.flash_info = Some(message.to_string());
+    pub fn with_info(mut self, message: impl AsRef<str>) -> Self {
+        self.flash_info = Some(message.as_ref().to_string());
         self
     }
 
     /// Menambahkan pesan warning
-    pub fn with_warning(mut self, message: &str) -> Self {
-        self.flash_warning = Some(message.to_string());
+    pub fn with_warning(mut self, message: impl AsRef<str>) -> Self {
+        self.flash_warning = Some(message.as_ref().to_string());
         self
     }
 
@@ -153,7 +154,12 @@ impl Redirect {
     }
 
     /// Helper paling sakti: Kirim redirect sekaligus sinkronisasi token CSRF.
-    pub async fn go(self, req: &crate::core::request::Request) -> axum::response::Response {
+    /// Menerima `req` (tanpa `&`) maupun `&req` untuk kompatibilitas.
+    pub async fn go<R: std::borrow::Borrow<crate::core::request::Request>>(
+        self,
+        req: R,
+    ) -> axum::response::Response {
+        let req = req.borrow();
         let session = &req.session;
         let token = req.token.clone();
         let path = self.path.clone(); // Clone path dulu sebelum self di-move

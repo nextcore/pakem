@@ -10,6 +10,36 @@ use std::collections::HashMap;
 #[cfg(feature = "media")]
 use std::io::Cursor;
 
+/// Abstraksi target storage agar `store`, `store_as`, dan `store_image`
+/// dapat dipanggil dengan `req.storage()`, `req`, maupun `&req` tanpa `&`.
+pub trait IntoStorage {
+    fn as_storage(&self) -> &crate::core::storage::Storage;
+}
+
+impl IntoStorage for crate::core::storage::Storage {
+    fn as_storage(&self) -> &crate::core::storage::Storage {
+        self
+    }
+}
+
+impl IntoStorage for &crate::core::storage::Storage {
+    fn as_storage(&self) -> &crate::core::storage::Storage {
+        self
+    }
+}
+
+impl IntoStorage for crate::core::request::Request {
+    fn as_storage(&self) -> &crate::core::storage::Storage {
+        &self.state.storage
+    }
+}
+
+impl IntoStorage for &crate::core::request::Request {
+    fn as_storage(&self) -> &crate::core::storage::Storage {
+        &self.state.storage
+    }
+}
+
 /// UploadedFile — Membungkus data file hasil upload dengan helper methods.
 #[derive(Clone)]
 pub struct UploadedFile {
@@ -37,28 +67,28 @@ impl UploadedFile {
     }
 
     /// Simpan file ke storage dengan nama unik otomatis.
-    pub async fn store(
+    pub async fn store<S: IntoStorage>(
         &self,
-        req: &crate::core::request::Request,
+        target: S,
         directory: &str,
     ) -> Result<String, String> {
         let hash = uuid::Uuid::new_v4().to_string(); // Menggunakan UUID agar unik
         let filename = format!("{}.{}", hash, self.extension());
         let path = format!("{}/{}", directory.trim_end_matches('/'), filename);
 
-        req.state.storage.put(&path, &self.data).await?;
+        target.as_storage().put(&path, &self.data).await?;
         Ok(path)
     }
 
     /// Simpan file dengan nama spesifik.
-    pub async fn store_as(
+    pub async fn store_as<S: IntoStorage>(
         &self,
-        req: &crate::core::request::Request,
+        target: S,
         directory: &str,
         name: &str,
     ) -> Result<String, String> {
         let path = format!("{}/{}", directory.trim_end_matches('/'), name);
-        req.state.storage.put(&path, &self.data).await?;
+        target.as_storage().put(&path, &self.data).await?;
         Ok(path)
     }
 
@@ -244,9 +274,10 @@ impl PakemMultipart {
     /// Validasi dan simpan gambar upload dalam 1 baris:
     /// cek format gambar, cek ukuran maksimum (`max_mb`), opsional buat thumbnail,
     /// simpan ke `directory`, dan kembalikan URL publik (`/storage/<path>`).
-    pub async fn store_image(
+    /// Menerima `req.storage()`, `req`, maupun `&req`.
+    pub async fn store_image<S: IntoStorage>(
         &self,
-        req: &crate::core::request::Request,
+        target: S,
         field: &str,
         directory: &str,
         max_mb: usize,
@@ -266,7 +297,7 @@ impl PakemMultipart {
         } else {
             file.clone()
         };
-        let stored_path = processed.store(req, directory).await?;
+        let stored_path = processed.store(target.as_storage(), directory).await?;
         Ok(Some(format!("/storage/{}", stored_path)))
     }
 }

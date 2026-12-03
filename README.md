@@ -36,9 +36,7 @@ Rust terkenal dengan kecepatan ekstrem dan keamanannya, namun sering kali memili
 
 ## 🚀 Fitur Utama
 
-- 🔄 **Polyglot System Cloning Suite (`canting clone:*`)** — Kloning dan migrasikan aplikasi warisan (*legacy*) ke Pakem Framework dalam sekejap tanpa memulai dari nol:
-  - `canting clone:laravel <path>` — Konversi otomatis Eloquent Model, Routes web/api, template Blade, dan Controller Laravel ke Rust.
-  - `canting clone:ci <path>` — Modernisasi instan aplikasi CodeIgniter 3 & 4 ke arsitektur MVC Pakem.
+- 🔄 **Database & API Cloning Suite (`canting clone:db` & `canting clone:api`)** — Kloning skema database maupun kontrak REST API ke Pakem Framework dalam sekejap tanpa memulai dari nol:
   - `canting clone:api <spec>` — Scaffolding otomatis Rust Models & Axum handlers dari OpenAPI / Swagger JSON/YAML.
   - `canting clone:db <dsn>` — Reverse engineering skema database live (PostgreSQL, MySQL, SQLite, MSSQL) menjadi Model Pakem lengkap dengan relasi `has_many` dan `belongs_to`.
 - 🔐 **Tri-Layer Legacy Auth & Migration** — Transisi login mulus dengan auto-rehash bertahap dari hash lawas (Laravel Bcrypt, CI3 SHA1, MD5) ke **Bcrypt (Cost 12) + HMAC-SHA256 Pepper (`APP_KEY`)**, dilengkapi pre-encoding opsional Sandi A-N serta flag `AUTH_ALLOW_LEGACY_WEAK_HASH=false` untuk menonaktifkan hash lemah pasca-migrasi.
@@ -366,7 +364,7 @@ pub fn router() -> Router<AppState> {
 | `canting make:supervisor` | Menghasilkan konfigurasi Supervisor daemon |
 | `canting key:generate` | Menghasilkan `APP_KEY` 256-bit (CSPRNG) dan opsi `--jwt` |
 | `canting aurora:install` | Memasang starter kit autentikasi & dashboard **Pakem Aurora** |
-| `canting clone:laravel \| ci \| api \| db` | Mengkloning aplikasi Laravel, CI, OpenAPI, atau skema DB live ke Pakem |
+| `canting clone:api \| db` | Mengkloning kontrak OpenAPI/Swagger atau skema DB live ke Pakem |
 | `canting tinker` | Membuka REPL interaktif untuk mencoba query & model |
 | `canting update [--pakem-only]` | Memperbarui dependensi proyek dengan ringkasan diff ala Composer |
 | `canting upgrade` | Memperbarui binary `canting` CLI ke versi terbaru |

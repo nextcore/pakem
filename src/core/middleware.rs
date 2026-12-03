@@ -53,11 +53,8 @@ pub async fn zero_panic_boundary(req: Request, next: Next) -> Response {
 
             if wants_json {
                 let body = serde_json::json!({
-                    "metaData": {
-                        "code": "500",
-                        "message": "Kesalahan internal server (Protected by Zero-Panic Safety Net)"
-                    },
-                    "response": null
+                    "success": false,
+                    "error": "Kesalahan internal server (Protected by Zero-Panic Safety Net)"
                 });
                 (StatusCode::INTERNAL_SERVER_ERROR, axum::Json(body)).into_response()
             } else {

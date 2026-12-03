@@ -43,7 +43,7 @@ pub mod prelude {
     pub use axum::response::{Html, IntoResponse, Json, Response};
     pub use axum::Form;
     pub use crate::core::blade::BladeContext as Context;
-    pub use crate::core::error::{AppError, OptionExt};
+    pub use crate::core::error::{AppError, OptionExt, ServiceResult};
     pub use crate::core::request::{ApiRequest, AppSession, ExtractDb, HttpResult, OptionalUser, PakemResult, Request, RequestLike};
     pub use crate::core::response::ApiResponse;
     pub use crate::core::validation::{ValidatedForm, ValidatedJson};
@@ -112,6 +112,11 @@ macro_rules! __pakem_if_postgres {
 #[cfg(not(feature = "postgres"))]
 #[macro_export]
 macro_rules! __pakem_if_postgres {
+    ($($tt:tt)*) => {};
+}
+
+#[macro_export]
+macro_rules! __pakem_if_pg_fast {
     ($($tt:tt)*) => {};
 }
 

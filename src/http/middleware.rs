@@ -8,14 +8,11 @@ use std::time::Instant;
 
 // ─── Re-exports & Helper Respon Standar Pakem ─────────────────────────────────
 
-/// Helper — buat Response error JSON standar Pakem.
+/// Helper — buat Response error JSON standar Pakem (Modern JSON Envelope).
 pub fn error_json(status: axum::http::StatusCode, message: &str) -> Response {
     let body = serde_json::json!({
-        "metaData": {
-            "code": status.as_u16().to_string(),
-            "message": message
-        },
-        "response": null
+        "success": false,
+        "error": message
     });
     (status, axum::response::Json(body)).into_response()
 }
