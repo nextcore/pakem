@@ -346,6 +346,16 @@ impl Request {
         self.user.clone()
     }
 
+    /// Shortcut untuk mengambil ID user (`i64`) yang sedang login.
+    pub fn user_id(&self) -> Option<i64> {
+        self.user.as_ref().and_then(|u| u.sub.parse::<i64>().ok())
+    }
+
+    /// Shortcut untuk mengambil ID user (`i64`) atau mengembalikan `AppError::Unauthorized`.
+    pub fn user_id_or_fail(&self) -> Result<i64, AppError> {
+        self.user_id().ok_or(AppError::Unauthorized)
+    }
+
     /// Shortcut untuk mengakses Queue Manager
     pub fn queue(&self) -> &crate::core::queue::QueueManager {
         &self.state.queue

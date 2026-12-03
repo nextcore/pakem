@@ -198,8 +198,75 @@ impl PakemMultipart {
         self.fields.get(name)
     }
 
+    /// Ambil nilai text field yang sudah di-trim (atau string kosong jika tidak ada).
+    pub fn str(&self, name: &str) -> String {
+        self.fields
+            .get(name)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default()
+    }
+
+    /// Ambil nilai text field yang sudah di-trim, atau gunakan `default` jika kosong/tidak ada.
+    pub fn str_or(&self, name: &str, default: &str) -> String {
+        self.fields
+            .get(name)
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| default.to_string())
+    }
+
+    /// Ambil nilai integer (`i64`) dari field, atau gunakan `default` jika kosong/tidak valid.
+    pub fn i64_or(&self, name: &str, default: i64) -> i64 {
+        self.fields
+            .get(name)
+            .and_then(|s| s.trim().parse::<i64>().ok())
+            .unwrap_or(default)
+    }
+
+    /// Cek checkbox / boolean field (`"1"`, `"true"`, `"on"`, `"yes"`).
+    pub fn bool(&self, name: &str) -> bool {
+        self.fields
+            .get(name)
+            .map(|v| matches!(v.trim().to_lowercase().as_str(), "1" | "true" | "on" | "yes"))
+            .unwrap_or(false)
+    }
+
+    /// Konversi checkbox / boolean field menjadi flag integer (`1` atau `0`) untuk database.
+    pub fn flag(&self, name: &str) -> i64 {
+        if self.bool(name) { 1 } else { 0 }
+    }
+
     /// Cek apakah field file ada.
     pub fn has_file(&self, name: &str) -> bool {
         self.files.contains_key(name)
+    }
+
+    /// Validasi dan simpan gambar upload dalam 1 baris:
+    /// cek format gambar, cek ukuran maksimum (`max_mb`), opsional buat thumbnail,
+    /// simpan ke `directory`, dan kembalikan URL publik (`/storage/<path>`).
+    pub async fn store_image(
+        &self,
+        req: &crate::core::request::Request,
+        field: &str,
+        directory: &str,
+        max_mb: usize,
+        thumbnail: Option<(u32, u32)>,
+    ) -> Result<Option<String>, String> {
+        let Some(file) = self.file(field) else {
+            return Ok(None);
+        };
+        if !file.is_image() {
+            return Err("File harus berupa gambar (PNG, JPG, WEBP, GIF).".to_string());
+        }
+        if file.size() > max_mb * 1024 * 1024 {
+            return Err(format!("Ukuran gambar maksimal {} MB.", max_mb));
+        }
+        let processed = if let Some((w, h)) = thumbnail {
+            file.clone().thumbnail(w, h)
+        } else {
+            file.clone()
+        };
+        let stored_path = processed.store(req, directory).await?;
+        Ok(Some(format!("/storage/{}", stored_path)))
     }
 }

@@ -4,6 +4,19 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.6] - 2026-12-03
+
+### ✨ Ergonomi Pemula (`PakemMultipart`, `Request::user_id`) & Example KontakManajer
+- **Helper Multipart Ramah Pemula (`src/core/upload.rs`)**:
+  - Menambahkan `PakemMultipart::str(name)`, `str_or(name, default)`, `i64_or(name, default)`, `bool(name)`, dan `flag(name)` agar controller tidak perlu menulis helper parsing/trimming manual.
+  - Menambahkan `PakemMultipart::store_image(&req, field, dir, max_mb, thumbnail).await` untuk validasi gambar, batas ukuran, auto-thumbnail, dan penyimpanan ke `/storage/<dir>/...` dalam 1 baris.
+- **Helper User ID di `Request` (`src/core/request.rs`)**:
+  - Menambahkan `Request::user_id() -> Option<i64>` dan `Request::user_id_or_fail() -> Result<i64, AppError>`.
+- **Example Aplikasi Lengkap (`examples/contact_manager.rs`)**:
+  - Menambahkan contoh aplikasi **KontakManajer** (Basic Auth, seluruh tipe input HTML dari teks hingga upload gambar avatar dengan preview, serta Blade UI modern), tersinkron dengan repositori [pakem-rs/examples-contact-manager](https://github.com/pakem-rs/examples-contact-manager) dan tutorial di `pakem.my.id`.
+
+---
+
 ## [1.2.5] - 2026-12-03
 
 ### ⚡ `TemplateCache` ViewEngine, `ApiRequest` Fast-Path & Hardening Rate Limiter
