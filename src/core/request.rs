@@ -1,7 +1,7 @@
 use crate::core::application::AppState;
 use crate::core::auth::AuthUser;
 use crate::core::error::AppError;
-use axum::{extract::FromRequestParts, http::request::Parts};
+use axum::{extract::FromRequestParts, http::request::Parts, response::IntoResponse};
 use axum_csrf::CsrfToken;
 use std::collections::HashMap;
 use tower_sessions::Session;
@@ -32,8 +32,66 @@ where
     type Rejection = crate::core::error::AppError;
 
     async fn from_request_parts(_parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let state = AppState::from_ref(state);
+        Ok(Self(state.db().clone()))
+    }
+}
+
+/// Extractor ringan untuk endpoint REST API stateless (tanpa `Session`, tanpa `CsrfToken`,
+/// tanpa `Arc<Mutex>`). Memberikan kecepatan mendekati Axum mentah sambil menjaga ergonomi `req.ok(...)` / `req.db()`.
+#[derive(Clone)]
+pub struct ApiRequest {
+    pub state: AppState,
+    pub user: Option<AuthUser>,
+    pub headers: axum::http::HeaderMap,
+    pub uri: axum::http::Uri,
+    pub params: HashMap<String, String>,
+}
+
+impl<S> FromRequestParts<S> for ApiRequest
+where
+    AppState: axum::extract::FromRef<S>,
+    S: Send + Sync,
+{
+    type Rejection = crate::core::error::AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let app_state = AppState::from_ref(state);
-        Ok(Self(app_state.db().clone()))
+        let user = parts.extensions.get::<AuthUser>().cloned();
+        let mut params = HashMap::new();
+        if let Ok(raw) = axum::extract::RawPathParams::from_request_parts(parts, state).await {
+            for (k, v) in raw.iter() {
+                params.insert(k.to_string(), v.to_string());
+            }
+        }
+        Ok(Self {
+            state: app_state,
+            user,
+            headers: parts.headers.clone(),
+            uri: parts.uri.clone(),
+            params,
+        })
+    }
+}
+
+impl ApiRequest {
+    pub fn db(&self) -> &crate::database::connection::DatabasePool {
+        self.state.db()
+    }
+
+    pub fn param(&self, name: &str) -> Option<&str> {
+        self.params.get(name).map(String::as_str)
+    }
+
+    pub fn id_or_fail(&self) -> Result<i64, crate::core::error::AppError> {
+        self.params
+            .get("id")
+            .and_then(|v| v.parse::<i64>().ok())
+            .ok_or_else(|| crate::core::error::AppError::BadRequest("Invalid or missing ID".to_string()))
+    }
+
+    pub fn ok<T: serde::Serialize>(&self, data: T) -> PakemResult {
+        Ok(axum::Json(serde_json::json!({ "success": true, "data": data })).into_response())
     }
 }
 
@@ -113,12 +171,14 @@ where
             .await
             .map_err(|_| crate::core::error::AppError::InternalServerError)?;
 
-        // Cek user dari extension (Middleware) atau Session
-        let user = parts
-            .extensions
-            .get::<AuthUser>()
-            .cloned()
-            .or(session.get::<AuthUser>("user").await.unwrap_or_default());
+        // Cek user dari extension (Middleware) atau Session (hanya jika ada Cookie header)
+        let user = if let Some(u) = parts.extensions.get::<AuthUser>().cloned() {
+            Some(u)
+        } else if parts.headers.contains_key(axum::http::header::COOKIE) {
+            session.get::<AuthUser>("user").await.unwrap_or_default()
+        } else {
+            None
+        };
 
         let uri = parts.uri.clone();
 
@@ -183,11 +243,13 @@ impl Request {
     /// Contoh: `req.table("accounts").await?.where_eq("id", 1).decrement("balance", 50000).await?;`
     pub async fn table(&self, name: &'static str) -> Result<crate::database::transaction::TableQueryBuilder, crate::core::error::AppError> {
         let mut lock = self.active_tx.lock().await;
-        if lock.is_none() {
-            let tx = self.db().begin_transaction().await?;
-            *lock = Some(tx);
-        }
-        let tx = lock.as_ref().unwrap().clone();
+        let tx = if let Some(existing) = lock.as_ref() {
+            existing.clone()
+        } else {
+            let new_tx = self.db().begin_transaction().await?;
+            *lock = Some(new_tx.clone());
+            new_tx
+        };
         Ok(tx.table(name))
     }
 
@@ -218,6 +280,14 @@ impl Request {
     /// Alias ringkas untuk `begin_transaction()`
     pub async fn begin(&self) -> Result<crate::database::transaction::Transaction, crate::core::error::AppError> {
         self.begin_transaction().await
+    }
+
+    /// Mengambil `Arc<DatabasePool>` secara aman tanpa panic.
+    pub fn try_db_arc(&self) -> Result<std::sync::Arc<crate::database::connection::DatabasePool>, crate::core::error::AppError> {
+        self.state
+            .db
+            .clone()
+            .ok_or_else(|| crate::core::error::AppError::Generic("Database connection is not available".to_string()))
     }
 
     /// Shortcut untuk mengambil Arc<DatabasePool>.

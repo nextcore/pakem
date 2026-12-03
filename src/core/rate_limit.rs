@@ -7,7 +7,16 @@ use axum::{
 };
 
 use crate::core::application::AppState;
+use axum::extract::ConnectInfo;
 use serde::Serialize;
+use std::collections::HashMap;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{LazyLock, Mutex};
+
+const MAX_RATE_LIMIT_BUCKETS: usize = 50_000;
+
+static RATE_BUCKETS: LazyLock<Mutex<HashMap<String, RateLimitEntry>>> =
+    LazyLock::new(|| Mutex::new(HashMap::with_capacity(256)));
 
 /// Konfigurasi Rate Limiter yang bisa diatur via .env
 #[derive(Clone, Debug)]
@@ -85,60 +94,105 @@ pub async fn rate_limit_middleware(
     rate_limit_with_config(state, config, req, next).await
 }
 
+/// Ekstrak IP klien dengan perlindungan anti-spoofing:
+/// hanya mempercayai `X-Forwarded-For` / `X-Real-IP` jika `TRUSTED_PROXIES` dikonfigurasi
+/// dan cocok dengan peer IP (atau `*`), serta memvalidasi format `IpAddr`.
+fn extract_client_ip(req: &Request<Body>) -> String {
+    let peer_ip = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|ci| ci.0.ip());
+
+    let trusted_raw = std::env::var("TRUSTED_PROXIES").unwrap_or_default();
+    let is_trusted_proxy = if trusted_raw.trim() == "*" {
+        true
+    } else if trusted_raw.trim().is_empty() {
+        false
+    } else if let Some(peer) = peer_ip {
+        let peer_str = peer.to_string();
+        trusted_raw
+            .split(',')
+            .map(str::trim)
+            .any(|p| !p.is_empty() && p == peer_str)
+    } else {
+        false
+    };
+
+    if is_trusted_proxy {
+        if let Some(forwarded) = req
+            .headers()
+            .get("X-Forwarded-For")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(',').next())
+            .map(str::trim)
+            .filter(|ip| ip.parse::<IpAddr>().is_ok())
+        {
+            return forwarded.to_string();
+        }
+        if let Some(real_ip) = req
+            .headers()
+            .get("X-Real-IP")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|ip| ip.parse::<IpAddr>().is_ok())
+        {
+            return real_ip.to_string();
+        }
+    }
+
+    peer_ip
+        .map(|ip| ip.to_string())
+        .unwrap_or_else(|| "local".to_string())
+}
+
 /// Middleware Rate Limiter dengan konfigurasi kustom (berguna untuk per-route).
 pub async fn rate_limit_with_config(
-    state: AppState,
+    _state: AppState,
     config: RateLimitConfig,
     req: Request<Body>,
     next: Next,
 ) -> Response {
-    // Ekstrak IP dari header X-Forwarded-For atau X-Real-IP (untuk behind proxy)
-    // Fallback ke "unknown" jika tidak ada
-    let client_ip = req
-        .headers()
-        .get("X-Forwarded-For")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(',').next())
-        .or_else(|| req.headers().get("X-Real-IP").and_then(|v| v.to_str().ok()))
-        .unwrap_or("unknown")
-        .trim()
-        .to_string();
-
-    let cache_key = format!("rate_limit:{}", client_ip);
+    let client_ip = extract_client_ip(&req);
     let now_secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
 
-    let cache = state.cache();
+    let (exceeded, window_remaining, requests_remaining) = {
+        let mut buckets = RATE_BUCKETS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-    // Ambil entry yang ada dari cache
-    let mut entry: RateLimitEntry =
-        cache
-            .get::<RateLimitEntry>(&cache_key)
-            .await
-            .unwrap_or(RateLimitEntry {
-                count: 0,
-                window_start_secs: now_secs,
-            });
+        // Cegah pertumbuhan memori tanpa batas saat serangan flood IP acak
+        if buckets.len() >= MAX_RATE_LIMIT_BUCKETS {
+            let max_age = config.window_seconds.max(60);
+            buckets.retain(|_, v| now_secs.saturating_sub(v.window_start_secs) < max_age);
+        }
 
-    // Cek apakah window sudah expired (reset counter)
-    let window_expired = now_secs.saturating_sub(entry.window_start_secs) >= config.window_seconds;
-    if window_expired {
-        entry = RateLimitEntry {
+        let entry = buckets.entry(client_ip.clone()).or_insert(RateLimitEntry {
             count: 0,
             window_start_secs: now_secs,
-        };
-    }
+        });
 
-    // Hitung sisa waktu window (untuk header Retry-After)
-    let window_remaining = config
-        .window_seconds
-        .saturating_sub(now_secs.saturating_sub(entry.window_start_secs));
-    let requests_remaining = config.max_requests.saturating_sub(entry.count);
+        if now_secs.saturating_sub(entry.window_start_secs) >= config.window_seconds {
+            entry.count = 0;
+            entry.window_start_secs = now_secs;
+        }
 
-    // Cek apakah limit terlampaui
-    if entry.count >= config.max_requests {
+        let remaining_secs = config
+            .window_seconds
+            .saturating_sub(now_secs.saturating_sub(entry.window_start_secs));
+
+        if entry.count >= config.max_requests {
+            (true, remaining_secs, 0)
+        } else {
+            entry.count += 1;
+            let req_rem = config.max_requests.saturating_sub(entry.count);
+            (false, remaining_secs, req_rem)
+        }
+    };
+
+    if exceeded {
         tracing::warn!(
             ip = %client_ip,
             limit = config.max_requests,
@@ -169,7 +223,7 @@ pub async fn rate_limit_with_config(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mohon Tunggu Sebentar — The Gege</title>
+<title>Mohon Tunggu Sebentar — Pakem</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{
@@ -355,13 +409,7 @@ pub async fn rate_limit_with_config(
         return response;
     }
 
-    // Increment counter dan simpan kembali
-    entry.count += 1;
-    cache
-        .put(&cache_key, &entry, config.window_seconds + 5)
-        .await;
-
-    // Lanjutkan ke handler berikutnya
+    // Lanjutkan ke handler berikutnya (counter sudah di-increment secara atomik di atas)
     let mut response = next.run(req).await;
 
     // Inject X-RateLimit-* headers ke response
@@ -373,7 +421,7 @@ pub async fn rate_limit_with_config(
     );
     headers.insert(
         "X-RateLimit-Remaining",
-        HeaderValue::from_str(&requests_remaining.saturating_sub(1).to_string())
+        HeaderValue::from_str(&requests_remaining.to_string())
             .unwrap_or(HeaderValue::from_static("0")),
     );
 

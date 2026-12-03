@@ -4,6 +4,20 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.5] - 2026-12-03
+
+### ⚡ `TemplateCache` ViewEngine, `ApiRequest` Fast-Path & Hardening Rate Limiter
+- **Blade `TemplateCache` di `ViewEngine` (`src/core/view.rs`)**: `ViewEngine::render()` kini otomatis menggunakan `render_cached_v2()` dengan `CacheMode::Production` (saat `APP_ENV=production`) atau `CacheMode::Development`, menghilangkan re-parsing template di setiap request HTTP.
+- **`ApiRequest` & Lazy Session Lookup (`src/core/request.rs`, `src/lib.rs`)**:
+  - Menambahkan extractor ringan `ApiRequest` (re-export di `pakem::prelude::*`) untuk endpoint REST API stateless tanpa `Session`, `CsrfToken`, maupun alokasi `Arc<Mutex>`.
+  - Mengubah `Request::from_request_parts` agar hanya memanggil `session.get::<AuthUser>("user").await` bila `AuthUser` belum ada di extensions dan header `Cookie` tersedia.
+  - Menghapus `.unwrap()` di `Request::table()` dan menambahkan `Request::try_db_arc() -> Result<Arc<DatabasePool>, AppError>`.
+- **Hardening & In-Memory Atomic `RateLimiter` (`src/core/rate_limit.rs`)**:
+  - Mengganti round-trip JSON `CacheManager` per request dengan in-memory bucket `RATE_BUCKETS` berkapasitas terbatas (`MAX_RATE_LIMIT_BUCKETS = 50_000`) untuk mencegah *memory exhaustion* saat flood.
+  - Menambahkan `extract_client_ip` dengan validasi `ConnectInfo<SocketAddr>`, parsing `IpAddr`, dan pengecekan `TRUSTED_PROXIES` agar header `X-Forwarded-For` / `X-Real-IP` tidak dapat di-spoof.
+
+---
+
 ## [1.2.4] - 2026-12-03
 
 ### 🛡️ Mini System & WAF Monitor, Preset `api`/`fullstack` & Hardening

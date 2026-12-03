@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, RwLock};
-pub use crate::core::blade::{BladeEngine, BladeContext};
+pub use crate::core::blade::{BladeContext, BladeEngine};
+use pakem_blade::cache::{CacheMode, TemplateCache};
+use pakem_blade::lexer::BladeErrorKind;
 
 type ViewComposerCallback = Arc<dyn Fn(&crate::core::request::Request, &mut BladeContext) + Send + Sync>;
 
@@ -21,22 +23,41 @@ thread_local! {
 #[derive(Clone)]
 pub struct ViewEngine {
     inner: Arc<BladeEngine>,
+    template_cache: Arc<TemplateCache>,
     pub lang: Option<Arc<crate::core::i18n::LangManager>>,
 }
 
 impl ViewEngine {
-    /// Inisialisasi Native Blade engine dan load semua template dari resources/views
+    /// Inisialisasi Native Blade engine dan load semua template dari resources/views.
+    /// Otomatis mengaktifkan `TemplateCache` (`Production` jika `APP_ENV=production`, selain itu `Development`).
     pub fn new(lang: Option<Arc<crate::core::i18n::LangManager>>) -> Self {
         let engine = BladeEngine::new();
+        let mode = if std::env::var("APP_ENV")
+            .is_ok_and(|e| e.eq_ignore_ascii_case("production"))
+        {
+            CacheMode::Production
+        } else {
+            CacheMode::Development
+        };
         Self {
             inner: Arc::new(engine),
+            template_cache: Arc::new(TemplateCache::new(mode)),
             lang,
         }
     }
 
-    /// Render template dengan context data
+    /// Render template dengan context data melalui `TemplateCache` V2.
     pub fn render(&self, template_name: &str, context: &BladeContext) -> String {
-        self.inner.render(template_name, context)
+        match self
+            .inner
+            .render_cached_v2(template_name, &self.template_cache, context)
+        {
+            Ok(html) => html,
+            Err(e) if e.kind == BladeErrorKind::TemplateNotFound => {
+                self.inner.render(template_name, context)
+            }
+            Err(e) => format!("<!-- Blade Error: {} -->", e),
+        }
     }
 
     /// Akses ke internal BladeEngine
