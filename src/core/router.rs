@@ -1,3 +1,4 @@
+use axum::response::IntoResponse;
 use axum::Router as ax_router;
 use axum::{handler::Handler, routing};
 use std::sync::{Arc, Mutex};
@@ -368,6 +369,34 @@ where
         self.route_layer(axum::middleware::from_fn(f))
     }
 
+    /// Proteksi seluruh route pada router/group ini agar hanya dapat diakses oleh user yang sudah login.
+    /// Jika belum login: mengembalikan HTTP 401 JSON untuk `/api/*` atau `Accept: application/json`,
+    /// dan redirect `303 See Other` ke `/login` untuk halaman web.
+    pub fn auth(self) -> Self {
+        self.guard(|req: axum::extract::Request, next: axum::middleware::Next| async move {
+            auth_middleware(req, next).await
+        })
+    }
+
+    /// Proteksi seluruh route pada router/group ini dengan izin RBAC tertentu (deklaratif, anti-lupa).
+    /// Mengembalikan `401`/redirect jika belum login, atau `403 Forbidden` jika tidak memiliki `permission`.
+    pub fn permission(self, perm: impl Into<String>) -> Self {
+        let perm: Arc<str> = Arc::from(perm.into());
+        self.guard(move |req: axum::extract::Request, next: axum::middleware::Next| {
+            let perm = Arc::clone(&perm);
+            async move { permission_middleware_inner(req, next, &perm).await }
+        })
+    }
+
+    /// Proteksi seluruh route pada router/group ini dengan peran (Role) tertentu.
+    pub fn role(self, role_name: impl Into<String>) -> Self {
+        let role_name: Arc<str> = Arc::from(role_name.into());
+        self.guard(move |req: axum::extract::Request, next: axum::middleware::Next| {
+            let role_name = Arc::clone(&role_name);
+            async move { role_middleware_inner(req, next, &role_name).await }
+        })
+    }
+
     /// Tambahkan route-level middleware (hanya berlaku untuk route pada router ini).
     pub fn route_layer<L>(mut self, layer: L) -> Self
     where
@@ -553,11 +582,128 @@ where
     }
 }
 
+impl Router<()> {
+    /// Jalankan router stateless secara langsung di atas `tokio::net::TcpListener` tanpa
+    /// overhead `AppState` cloning per-request, tanpa DB/View/Echo initialization.
+    pub async fn serve_minimal(self, addr: &str) {
+        let listener = tokio::net::TcpListener::bind(addr)
+            .await
+            .unwrap_or_else(|e| panic!("Gagal bind ke {}: {}", addr, e));
+        axum::serve(listener, self.into_axum()).await.unwrap();
+    }
+}
+
 impl<S> Default for Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+async fn resolve_auth_user(
+    ext_user: Option<crate::core::auth::AuthUser>,
+    session: Option<tower_sessions::Session>,
+) -> Option<crate::core::auth::AuthUser> {
+    if ext_user.is_some() {
+        return ext_user;
+    }
+    if let Some(session) = session {
+        if let Ok(Some(u)) = session.get::<crate::core::auth::AuthUser>("user").await {
+            return Some(u);
+        }
+    }
+    None
+}
+
+fn extract_auth_parts(
+    req: &axum::extract::Request,
+) -> (
+    Option<crate::core::auth::AuthUser>,
+    Option<tower_sessions::Session>,
+    bool,
+) {
+    let ext_user = req.extensions().get::<crate::core::auth::AuthUser>().cloned();
+    let session = req.extensions().get::<tower_sessions::Session>().cloned();
+    let is_json = wants_json(req);
+    (ext_user, session, is_json)
+}
+
+fn wants_json(req: &axum::extract::Request) -> bool {
+    if req.uri().path().starts_with("/api") {
+        return true;
+    }
+    req.headers()
+        .get(axum::http::header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.contains("application/json"))
+        .unwrap_or(false)
+}
+
+fn unauthenticated_response(is_json: bool) -> axum::response::Response {
+    if is_json {
+        (
+            axum::http::StatusCode::UNAUTHORIZED,
+            axum::Json(serde_json::json!({
+                "success": false,
+                "message": "Unauthorized"
+            })),
+        )
+            .into_response()
+    } else {
+        axum::response::Redirect::to("/login").into_response()
+    }
+}
+
+/// Middleware function siap pakai untuk proteksi autentikasi pada `Router::guard(auth_middleware)`.
+pub async fn auth_middleware(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let (ext_user, session, is_json) = extract_auth_parts(&req);
+    if resolve_auth_user(ext_user, session).await.is_none() {
+        return unauthenticated_response(is_json);
+    }
+    next.run(req).await
+}
+
+async fn permission_middleware_inner(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+    perm: &str,
+) -> axum::response::Response {
+    let (ext_user, session, is_json) = extract_auth_parts(&req);
+    match resolve_auth_user(ext_user, session).await {
+        None => unauthenticated_response(is_json),
+        Some(user) if user.can(perm) => next.run(req).await,
+        Some(_) => (
+            axum::http::StatusCode::FORBIDDEN,
+            axum::Json(serde_json::json!({
+                "success": false,
+                "message": format!("Anda tidak memiliki izin '{}'", perm)
+            })),
+        )
+            .into_response(),
+    }
+}
+
+async fn role_middleware_inner(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+    role_name: &str,
+) -> axum::response::Response {
+    let (ext_user, session, is_json) = extract_auth_parts(&req);
+    match resolve_auth_user(ext_user, session).await {
+        None => unauthenticated_response(is_json),
+        Some(user) if user.has_role(role_name) => next.run(req).await,
+        Some(_) => (
+            axum::http::StatusCode::FORBIDDEN,
+            axum::Json(serde_json::json!({
+                "success": false,
+                "message": format!("Role '{}' diperlukan untuk mengakses halaman ini", role_name)
+            })),
+        )
+            .into_response(),
     }
 }

@@ -9,6 +9,34 @@ fn resolve_app_key() -> String {
         .unwrap_or_else(|_| "pakem-app-secret-pepper-key-2026".to_string())
 }
 
+/// Helper untuk menyelesaikan daftar fallback keys (`AUTH_FALLBACK_KEYS=k1,k2`) untuk lintas aplikasi / rotasi key.
+fn resolve_fallback_keys() -> Vec<String> {
+    std::env::var("AUTH_FALLBACK_KEYS")
+        .unwrap_or_default()
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// Menghasilkan hash kata sandi berstandar Pakem Framework dengan `app_key` eksplisit.
+pub fn make_with_key(password: &str, app_key: &str) -> String {
+    let sandi = SandiAN::encode_with_key(password, app_key);
+    let pepper = LegacyAuthAdapter::compute_pepper(&sandi, app_key);
+    hash(pepper, DEFAULT_COST).expect("Gagal melakukan hashing password Tri-Layer Pakem")
+}
+
+/// Verifikasi kata sandi terhadap satu atau lebih `APP_KEY` (lintas aplikasi / rotasi kunci).
+pub fn check_with_keys(password: &str, hashed: &str, keys: &[&str]) -> bool {
+    for k in keys {
+        let (ok, _) = LegacyAuthAdapter::verify_and_check_migration(password, hashed, Some(k));
+        if ok {
+            return true;
+        }
+    }
+    false
+}
+
 /// Menghasilkan hash kata sandi berstandar Pakem Framework:
 /// 1. Layer 0 (Opsional / Obfuscation): Pre-encoding Sandi A-N Nusantara
 /// 2. Layer 1 (Kriptografi): HMAC-SHA256 Secret Pepper menggunakan APP_KEY
@@ -23,8 +51,7 @@ pub fn make(password: &str) -> String {
 /// Verifikasi apakah kata sandi mentah cocok dengan hash di database.
 /// Mendukung kompatibilitas multi-framework (Pakem Tri-Layer, Laravel Bcrypt, CodeIgniter SHA1, dan MD5).
 pub fn check(password: &str, hashed: &str) -> bool {
-    let app_key = resolve_app_key();
-    let (is_valid, _) = LegacyAuthAdapter::verify_and_check_migration(password, hashed, Some(&app_key));
+    let (is_valid, _) = check_with_migration(password, hashed);
     is_valid
 }
 
@@ -50,5 +77,16 @@ pub fn check(password: &str, hashed: &str) -> bool {
 /// ```
 pub fn check_with_migration(password: &str, hashed: &str) -> (bool, bool) {
     let app_key = resolve_app_key();
-    LegacyAuthAdapter::verify_and_check_migration(password, hashed, Some(&app_key))
+    let (ok, needs_rehash) = LegacyAuthAdapter::verify_and_check_migration(password, hashed, Some(&app_key));
+    if ok {
+        return (true, needs_rehash);
+    }
+    for fallback_key in resolve_fallback_keys() {
+        let (fb_ok, _) = LegacyAuthAdapter::verify_and_check_migration(password, hashed, Some(&fallback_key));
+        if fb_ok {
+            // Cocok dengan fallback key lintas app -> sarankan re-hash ke APP_KEY aplikasi saat ini
+            return (true, true);
+        }
+    }
+    (false, false)
 }

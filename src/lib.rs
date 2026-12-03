@@ -6,6 +6,7 @@ pub mod core;
 pub use pakem_orm::database;
 pub mod http;
 pub mod support;
+pub use crate::support::sql;
 
 pub mod testing {
     pub use crate::core::testing::*;

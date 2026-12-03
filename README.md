@@ -5,11 +5,11 @@
 </p>
 
 <p align="center">
-  <strong>A beautiful, ultra-fast, and elegant web framework for Rust.</strong><br>
-  <em>Crafted with Canting Precision, Driven by the Raw Speed of Rust.</em>
+  <strong>Productivity · Performance · Safety · Simplicity</strong><br>
+  <em>Crafted with Canting Precision, Built Native in Rust.</em>
 </p>
 
-> **English Summary:** **Pakem** is a batteries-included Rust web framework built on **Tokio** and **Axum 0.8**, bringing Laravel-inspired developer ergonomics (`PakemModel` ORM, `pakem-blade` templating, `canting` CLI, dual Session/JWT auth, queues, and WebSockets) to Rust 2024. See [pakem.my.id](https://pakem.my.id/) for full documentation and [SECURITY.md](./SECURITY.md) for vulnerability reporting.
+> **English Summary:** **Pakem** is a native Rust fullstack web framework built on **Tokio** and **Axum 0.8**. Adopting high-productivity conventions (*Pakem*) solved through native Rust design—featuring typed async ORM (`pakem-orm`), AST template engine (`pakem-blade`), `canting` CLI, dual Session/JWT auth, RBAC router middleware, queues, and WebSockets. See [pakem.my.id](https://pakem.my.id/) for full documentation, [docs.rs/pakem](https://docs.rs/pakem) for API docs, and [SECURITY.md](./SECURITY.md) for vulnerability reporting.
 
 <p align="center">
   <a href="https://crates.io/crates/pakem"><img src="https://img.shields.io/crates/v/pakem.svg" alt="Crates.io Version"></a>
@@ -49,7 +49,7 @@ Rust terkenal dengan kecepatan ekstrem dan keamanannya, namun sering kali memili
 - 🏗️ **Arsitektur MVC Lengkap** — Pembagian layer yang rapi: Controllers, Models, Services, Requests, Views, dan Providers.
 - 🗄️ **Human ORM & Macro-based Models** — Gunakan `#[derive(PakemModel)]` untuk mendapatkan fungsi CRUD otomatis, pagination (`LengthAwarePaginator`), eager loading, soft deletes, dan query builder lancar (*fluent*).
 - 💎 **Zero-Ampersand ACID Transactions & Smart Soft Deletes** — Transaksi database ACID super bersih tanpa tanda ampersand `&tx`, tanpa pipa `|`, dan tanpa generic `<>` (`tx.table("accounts").await?` atau `req.table("accounts").await?`). Dilengkapi auto-rollback on drop, savepoint bertingkat, facade `DB`, dan soft deletes deklaratif anti-crash.
-- 🏭 **Model Factory & Faker Engine** — Generator data tiruan (*mock / seeding*) berkecepatan tinggi dengan lokalisasi Indonesia & internasional serta chaining fluen ala Laravel (`User::factory().count(100).create(db).await`).
+- 🏭 **Model Factory & Faker Engine** — Generator data tiruan (*mock / seeding*) berkecepatan tinggi dengan lokalisasi Indonesia & internasional serta chaining fluen (`User::factory().count(100).create(db).await`).
 - 🔄 **Universal Multi-Database Layer** — Dukungan langsung untuk **PostgreSQL**, **MySQL**, **SQLite**, dan **Microsoft SQL Server (MSSQL)** dengan pure-Rust TDS driver (Tiberius), auto-migration runner, serta generator database flag di CLI (`--db`).
 - 🪄 **Canting CLI (`canting`)** — Buat project baru dengan preset database, controller, model, factory (`make:factory`), audit keamanan (`audit`), autentikasi instan (`make:auth`), plugin WASM, dan modul CRUD lengkap (`make:crud`).
 - 📦 **The Unified `Request` & Typed Extractors** — Gunakan `req: Request` untuk ergonomi penuh, atau extractor ringan idiomatik (`ExtractDb`, `OptionalUser`, `AppSession`) dan trait `RequestLike` untuk unit testing tanpa overhead ekstraksi yang tidak terpakai.
@@ -243,7 +243,7 @@ pub struct CreateContactRequest {
 
 ### 4. Controller Layer yang Cantik & Ergonomis (`src/app/controllers/contact_controller.rs`)
 
-Dengan fitur **Pakem Eloquent ORM** dan **Unified Request Response**, Controller Anda sangat elegan, ekspresif, dan bebas dari boilerplate:
+Dengan **Pakem ORM** dan **Unified `Request` Response**, Controller Anda tetap ringkas, aman, dan ekspresif:
 
 ```rust
 use pakem::prelude::*;
@@ -475,7 +475,7 @@ cargo test --test production_features_test
 
 ## 📜 Dokumen Panduan & Riwayat Rilis
 
-- 🤖 **[AGENTS.md](./AGENTS.md)** — Pedoman arsitektur dan aturan baku penulisan kode (*Laravel-like elegance, Request bundle, dan clean architecture*) untuk AI Agent & developer.
+- 🤖 **[AGENTS.md](./AGENTS.md)** — Pedoman arsitektur dan aturan baku penulisan kode (*Pakem Coding Standards: Productivity · Performance · Safety · Simplicity*) untuk AI Agent & developer.
 - 🔐 **[SECURITY.md](./SECURITY.md)** — Kebijakan pelaporan kerentanan keamanan (*responsible disclosure*) dan praktik terbaik produksi.
 - 📝 **[CHANGELOG.md](./CHANGELOG.md)** — Catatan riwayat rilis dan pembaruan fitur per versi framework.
 

@@ -40,19 +40,22 @@ async fn main() {
         std::env::set_var("RATE_LIMIT_MAX", "10000000");
     }
 
+    if !full_stack {
+        let router = Router::new()
+            .get("/", || async { "" })
+            .get("/user/{id}", |Path(id): Path<String>| async move { id })
+            .post("/user", || async { "" });
+        println!("Pakem (minimal / serve_minimal) listening on http://127.0.0.1:3000");
+        router.serve_minimal("127.0.0.1:3000").await;
+        return;
+    }
+
     let router = Router::new()
         .get("/", || async { "" })
         .get("/user/{id}", |Path(id): Path<String>| async move { id })
         .post("/user", || async { "" });
 
-    let mut app = Application::new().with_web(router);
-    if !full_stack {
-        app = app.without_default_middleware();
-    }
-
-    println!(
-        "Pakem ({}) listening on http://127.0.0.1:3000",
-        if full_stack { "full-stack" } else { "minimal" }
-    );
+    let app = Application::new().with_web(router);
+    println!("Pakem (full-stack) listening on http://127.0.0.1:3000");
     app.serve("127.0.0.1:3000").await;
 }

@@ -4,6 +4,18 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.2] - 2026-12-03
+
+### 🚀 Peningkatan Produksi, RBAC Router, View Composer & Zero-Overhead `serve_minimal`
+- **Router RBAC Deklaratif (`src/core/router.rs`)**: Menambahkan `.auth()`, `.permission("...")`, `.role("...")`, dan `auth_middleware` langsung pada `Router` / `Router::group`.
+- **View Composer & Global Data (`src/core/view.rs`)**: Menambahkan `View::share(key, val)`, `View::composer(pattern, |req, ctx| ...)`, serta auto-injeksi `is_admin`, `user_name`, dan `auth_user`.
+- **Serde Helpers SQL (`pakem::sql`)**: Menambahkan `pakem::sql::datetime_string` dan `pakem::sql::flexible_f64` untuk menangani tipe `DATETIME` & `DECIMAL`/`NUMERIC` SQL secara aman.
+- **Auth Multi-App (`AUTH_FALLBACK_KEYS`)**: Menambahkan dukungan `AUTH_FALLBACK_KEYS` (comma-separated), `make_with_key`, dan `check_with_keys` pada `core::auth::hash`.
+- **`Router::serve_minimal()`**: Menambahkan mode serve stateless zero-`AppState`-clone (`124.6k RPS`, setara Axum 0.8 polos).
+- **Dependensi & CI**: Memperbarui `pakem-orm` ke `0.1.3` dan `pakem-blade` ke `1.1.2`, mewajibkan `--all-features` di `.github/workflows/ci.yml`, serta menyelaraskan `README.md` dengan filosofi PAKEM (*Productivity · Performance · Safety · Simplicity*).
+
+---
+
 ## [1.2.1] - 2026-12-01
 
 ### 🐛 Perbaikan Dependensi & Dokumentasi (`docs.rs`)

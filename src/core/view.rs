@@ -1,6 +1,15 @@
 use std::cell::RefCell;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, RwLock};
 pub use crate::core::blade::{BladeEngine, BladeContext};
+
+type ViewComposerCallback = Arc<dyn Fn(&crate::core::request::Request, &mut BladeContext) + Send + Sync>;
+
+static SHARED_VIEW_DATA: LazyLock<RwLock<HashMap<String, serde_json::Value>>> =
+    LazyLock::new(|| RwLock::new(HashMap::new()));
+
+static VIEW_COMPOSERS: LazyLock<RwLock<Vec<(String, ViewComposerCallback)>>> =
+    LazyLock::new(|| RwLock::new(Vec::new()));
 
 thread_local! {
     static CURRENT_ERRORS: RefCell<serde_json::Value> = RefCell::new(serde_json::json!({}));
@@ -52,10 +61,15 @@ impl ViewEngine {
             context.insert("email", &user.email);
             context.insert("user_id", &user.sub);
             context.insert("role", &user.role);
+            context.insert("is_admin", user.has_role("admin"));
+            context.insert("user_name", if user.name.is_empty() { &user.email } else { &user.name });
+            context.insert("auth_user", &user);
         } else {
             context.insert("email", "");
             context.insert("user_id", "");
             context.insert("role", "");
+            context.insert("is_admin", false);
+            context.insert("user_name", "");
         }
 
         // 1. Flash Messages
@@ -112,13 +126,52 @@ impl View {
     pub fn make(template: &str) -> ViewBuilder {
         ViewBuilder::new(template)
     }
+
+    /// Daftarkan data global yang otomatis tersedia di semua template Blade (ala `View::share` Laravel).
+    pub fn share<T: serde::Serialize>(key: &str, value: T) {
+        if let Ok(val) = serde_json::to_value(value) {
+            if let Ok(mut map) = SHARED_VIEW_DATA.write() {
+                map.insert(key.to_string(), val);
+            }
+        }
+    }
+
+    /// Daftarkan ViewComposer berbasis pattern (`"*"`, `"layouts.*"`, atau nama template persis)
+    /// untuk menginjeksi variabel navbar/layout otomatis dari `Request` ke `BladeContext`.
+    pub fn composer<F>(pattern: &str, f: F)
+    where
+        F: Fn(&crate::core::request::Request, &mut BladeContext) + Send + Sync + 'static,
+    {
+        if let Ok(mut list) = VIEW_COMPOSERS.write() {
+            list.push((pattern.to_string(), Arc::new(f)));
+        }
+    }
+}
+
+fn composer_matches(pattern: &str, template: &str) -> bool {
+    if pattern == "*" || pattern == template {
+        return true;
+    }
+    if let Some(prefix) = pattern.strip_suffix(".*") {
+        return template == prefix || template.starts_with(&format!("{}.", prefix));
+    }
+    if let Some(prefix) = pattern.strip_suffix('*') {
+        return template.starts_with(prefix);
+    }
+    false
 }
 
 impl ViewBuilder {
     pub fn new(template: &str) -> Self {
+        let mut context = BladeContext::new();
+        if let Ok(shared) = SHARED_VIEW_DATA.read() {
+            for (k, v) in shared.iter() {
+                context.insert(k, v);
+            }
+        }
         Self {
             template: template.to_string(),
-            context: BladeContext::new(),
+            context,
         }
     }
 
@@ -145,6 +198,20 @@ impl ViewBuilder {
     /// Sekarang mendukung Injeksi CSRF otomatis.
     pub async fn render<R: std::borrow::Borrow<crate::core::request::Request>>(mut self, req: R) -> ViewResponse {
         let req = req.borrow();
+        // Terapkan View::composer yang cocok dengan nama template
+        let matching_composers: Vec<ViewComposerCallback> = VIEW_COMPOSERS
+            .read()
+            .map(|list| {
+                list.iter()
+                    .filter(|(pat, _)| composer_matches(pat, &self.template))
+                    .map(|(_, cb)| Arc::clone(cb))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for cb in matching_composers {
+            cb(req, &mut self.context);
+        }
+
         // Auto-inject CSRF Token jika tersedia
         if let Ok(token) = req.token.authenticity_token() {
             self.context.insert("csrf_token", &token);
