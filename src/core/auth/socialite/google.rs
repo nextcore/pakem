@@ -1,26 +1,31 @@
 use crate::core::auth::socialite::provider::{SocialProvider, SocialUser};
 use async_trait::async_trait;
 use oauth2::{
-    basic::BasicClient, AuthUrl, AuthorizationCode, ClientId, ClientSecret, RedirectUrl, Scope,
-    TokenResponse, TokenUrl,
+    basic::BasicClient, AuthUrl, AuthorizationCode, ClientId, ClientSecret, EndpointNotSet,
+    EndpointSet, RedirectUrl, Scope, TokenResponse, TokenUrl,
 };
 use reqwest::Client;
 use serde::Deserialize;
 
+type GoogleOAuthClient =
+    BasicClient<EndpointSet, EndpointNotSet, EndpointNotSet, EndpointNotSet, EndpointSet>;
+
 pub struct GoogleProvider {
-    client: BasicClient,
+    client: GoogleOAuthClient,
     http_client: Client,
 }
 
 impl GoogleProvider {
     pub fn new(client_id: String, client_secret: String, redirect_url: String) -> Self {
-        let client = BasicClient::new(
-            ClientId::new(client_id),
-            Some(ClientSecret::new(client_secret)),
-            AuthUrl::new("https://accounts.google.com/o/oauth2/v2/auth".to_string()).unwrap(),
-            Some(TokenUrl::new("https://oauth2.googleapis.com/token".to_string()).unwrap()),
-        )
-        .set_redirect_uri(RedirectUrl::new(redirect_url).unwrap());
+        let client = BasicClient::new(ClientId::new(client_id))
+            .set_client_secret(ClientSecret::new(client_secret))
+            .set_auth_uri(
+                AuthUrl::new("https://accounts.google.com/o/oauth2/v2/auth".to_string()).unwrap(),
+            )
+            .set_token_uri(
+                TokenUrl::new("https://oauth2.googleapis.com/token".to_string()).unwrap(),
+            )
+            .set_redirect_uri(RedirectUrl::new(redirect_url).unwrap());
 
         Self {
             client,
@@ -63,7 +68,7 @@ impl SocialProvider for GoogleProvider {
         let token_result = self
             .client
             .exchange_code(AuthorizationCode::new(code))
-            .request_async(oauth2::reqwest::async_http_client)
+            .request_async(&self.http_client)
             .await
             .map_err(|e| format!("Gagal exchange token: {}", e))?;
 
