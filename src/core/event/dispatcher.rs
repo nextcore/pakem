@@ -11,6 +11,12 @@ pub struct EventDispatcher {
     listeners: RwLock<HashMap<TypeId, Vec<Arc<dyn Listener>>>>,
 }
 
+impl Default for EventDispatcher {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl EventDispatcher {
     /// Membuat dispatcher baru.
     pub fn new() -> Self {
@@ -24,7 +30,7 @@ impl EventDispatcher {
         let mut listeners = self.listeners.write().unwrap();
         listeners
             .entry(TypeId::of::<E>())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(listener);
     }
 

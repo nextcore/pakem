@@ -70,7 +70,7 @@ impl LangManager {
                     let mut translations = self.translations.write().unwrap();
                     translations
                         .entry(locale.to_string())
-                        .or_insert_with(HashMap::new)
+                        .or_default()
                         .insert(group.to_string(), value);
                 }
                 Err(e) => error!("Gagal parse JSON terjemahan {}: {}", path, e),

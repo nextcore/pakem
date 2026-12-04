@@ -222,7 +222,7 @@ async fn test_blade_directives_can_cannot_and_role() {
     "#;
 
     let mut context = BladeContext::new();
-    context.insert("user", &json!({
+    context.insert("user", json!({
         "name": "Budi",
         "role": "manager",
         "permissions": ["edit_post", "view_post"]
@@ -262,15 +262,15 @@ fn test_pakem_aurora_views_rendering() {
     engine.reload_templates("tests/fixtures/views");
 
     let mut ctx = BladeContext::new();
-    ctx.insert("user", &json!({
+    ctx.insert("user", json!({
         "name": "Budi Pratama",
         "email": "budi@pakem.my.id",
         "role": "admin",
         "permissions": ["users.manage"]
     }));
-    ctx.insert("total_users", &42);
-    ctx.insert("old_email", &"budi@pakem.my.id");
-    ctx.insert("old_name", &"Budi Pratama");
+    ctx.insert("total_users", 42);
+    ctx.insert("old_email", "budi@pakem.my.id");
+    ctx.insert("old_name", "Budi Pratama");
 
     let login_html = engine.render("aurora/auth/login.blade.rs", &ctx);
     assert!(login_html.contains("Selamat Datang"));

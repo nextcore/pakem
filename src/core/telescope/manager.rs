@@ -123,3 +123,9 @@ impl TelescopeManager {
         );
     }
 }
+
+impl Default for TelescopeManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}

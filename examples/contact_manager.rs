@@ -256,11 +256,13 @@ impl ContactController {
     }
 
     pub async fn create(req: Request) -> impl IntoResponse {
-        let mut contact = Contact::default();
-        contact.category = "Kerja".to_string();
-        contact.gender = "Laki-laki".to_string();
-        contact.priority = 3;
-        contact.badge_color = "#4f46e5".to_string();
+        let contact = Contact {
+            category: "Kerja".to_string(),
+            gender: "Laki-laki".to_string(),
+            priority: 3,
+            badge_color: "#4f46e5".to_string(),
+            ..Default::default()
+        };
 
         View::make("contacts.form")
             .with("title", "Tambah Kontak Baru — KontakManajer")

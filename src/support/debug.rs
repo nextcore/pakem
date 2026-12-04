@@ -34,7 +34,7 @@ macro_rules! dd {
 use std::cell::RefCell;
 
 thread_local! {
-    pub static PANIC_INFO: RefCell<Option<(String, String)>> = RefCell::new(None);
+    pub static PANIC_INFO: RefCell<Option<(String, String)>> = const { RefCell::new(None) };
 }
 
 /// Handler khusus untuk mencegat Panic dari `dd!()` dan merendernya sebagai UI cantik.
@@ -51,7 +51,7 @@ pub fn handle_panic(err: Box<dyn Any + Send + 'static>) -> Response {
 
     if msg.starts_with("__PAKEM_DD__\n") {
         let parts: Vec<&str> = msg.splitn(3, "\n\n").collect();
-        let header = parts.get(0).unwrap_or(&"").replace("__PAKEM_DD__\n", "");
+        let header = parts.first().unwrap_or(&"").replace("__PAKEM_DD__\n", "");
         let body = parts.get(1).unwrap_or(&"");
 
         let html = format!(

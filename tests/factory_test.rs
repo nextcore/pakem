@@ -26,6 +26,12 @@ impl CustomerFactory {
     }
 }
 
+impl Default for CustomerFactory {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Factory<Customer> for CustomerFactory {
     fn definition(&self) -> Customer {
         Customer {

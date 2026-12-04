@@ -58,18 +58,17 @@ pub async fn zero_panic_boundary(req: Request, next: Next) -> Response {
                 });
                 (StatusCode::INTERNAL_SERVER_ERROR, axum::Json(body)).into_response()
             } else {
-                axum::response::Html(format!(
-                    r#"<!DOCTYPE html>
+                axum::response::Html(r#"<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <title>500 — Kesalahan Internal Server</title>
     <style>
-        body {{ font-family: ui-sans-serif, system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }}
-        .card {{ background: #1e293b; padding: 2.5rem; border-radius: 1rem; border: 1px solid #334155; max-width: 32rem; text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }}
-        h1 {{ font-size: 3rem; margin: 0 0 1rem; color: #f43f5e; }}
-        p {{ color: #94a3b8; line-height: 1.6; margin-bottom: 1.5rem; }}
-        .badge {{ background: #0284c7; color: white; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em; }}
+        body { font-family: ui-sans-serif, system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .card { background: #1e293b; padding: 2.5rem; border-radius: 1rem; border: 1px solid #334155; max-width: 32rem; text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+        h1 { font-size: 3rem; margin: 0 0 1rem; color: #f43f5e; }
+        p { color: #94a3b8; line-height: 1.6; margin-bottom: 1.5rem; }
+        .badge { background: #0284c7; color: white; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.05em; }
     </style>
 </head>
 <body>
@@ -79,8 +78,7 @@ pub async fn zero_panic_boundary(req: Request, next: Next) -> Response {
         <p>Terjadi kesalahan tak terduga saat memproses permintaan ini. Sistem telah mengamankan proses sehingga server tetap berjalan normal.</p>
     </div>
 </body>
-</html>"#
-                )).into_response()
+</html>"#.to_string()).into_response()
             }
         }
     }

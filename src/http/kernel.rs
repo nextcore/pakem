@@ -30,3 +30,9 @@ impl HttpKernel {
         }
     }
 }
+
+impl Default for HttpKernel {
+    fn default() -> Self {
+        Self::new()
+    }
+}

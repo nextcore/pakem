@@ -84,10 +84,12 @@ impl CacheDriver for RedisCacheDriver {
             }
         };
 
-        match redis::cmd("GET").arg(key).query_async(&mut conn).await {
-            Ok(val) => val,
-            Err(_) => None,
-        }
+        let val: Option<String> = redis::cmd("GET")
+            .arg(key)
+            .query_async(&mut conn)
+            .await
+            .unwrap_or_default();
+        val
     }
 
     async fn put(&self, key: &str, value: &str, ttl_seconds: u64) {

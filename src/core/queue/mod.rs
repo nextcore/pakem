@@ -51,8 +51,14 @@ impl JobRegistry {
         self.jobs.insert(job.name().to_string(), Box::new(job));
     }
 
-    pub fn get(&self, name: &str) -> Option<&Box<dyn Job>> {
-        self.jobs.get(name)
+    pub fn get(&self, name: &str) -> Option<&dyn Job> {
+        self.jobs.get(name).map(|j| j.as_ref())
+    }
+}
+
+impl Default for JobRegistry {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

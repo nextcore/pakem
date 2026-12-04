@@ -15,7 +15,7 @@ static VIEW_COMPOSERS: LazyLock<RwLock<Vec<(String, ViewComposerCallback)>>> =
 
 thread_local! {
     static CURRENT_ERRORS: RefCell<serde_json::Value> = RefCell::new(serde_json::json!({}));
-    static CURRENT_FLASHES: RefCell<serde_json::Value> = RefCell::new(serde_json::json!([]));
+    static CURRENT_FLASHES: RefCell<serde_json::Value> = const { RefCell::new(serde_json::json!([])) };
     static CURRENT_OLD: RefCell<serde_json::Value> = RefCell::new(serde_json::json!({}));
     static CURRENT_LOCALE: RefCell<String> = RefCell::new("en".to_string());
 }

@@ -560,13 +560,7 @@ impl Request {
         self.headers
             .get(axum::http::header::AUTHORIZATION)
             .and_then(|h| h.to_str().ok())
-            .and_then(|h| {
-                if h.starts_with("Bearer ") {
-                    Some(h[7..].trim().to_string())
-                } else {
-                    None
-                }
-            })
+            .and_then(|h| h.strip_prefix("Bearer ").map(|s| s.trim().to_string()))
     }
 
     /// Cabut / batalkan (revoke) token JWT aktif saat ini (misal pada endpoint POST /api/logout).

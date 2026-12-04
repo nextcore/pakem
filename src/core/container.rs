@@ -16,3 +16,9 @@ impl Container {
         self.bindings.insert(key, Box::new(value));
     }
 }
+
+impl Default for Container {
+    fn default() -> Self {
+        Self::new()
+    }
+}

@@ -655,7 +655,7 @@ pub async fn handle_make_auth() {
     }
 
     let view_dir = "resources/views/auth";
-    let _ = fs::create_dir_all(&view_dir);
+    let _ = fs::create_dir_all(view_dir);
 
     let view_stubs = [
         ("login.blade.rs", include_str!("stubs/view_login.stub")),
@@ -833,8 +833,8 @@ impl Model for User {
 
     if let Ok(mut content) = fs::read_to_string(web_routes_file) {
         let import_line = "use crate::app::controllers::auth_controller::AuthController;\n";
-        if !content.contains(&import_line) {
-            content.insert_str(0, &import_line);
+        if !content.contains(import_line) {
+            content.insert_str(0, import_line);
         }
 
         let mut routes = String::new();
@@ -867,7 +867,7 @@ impl Model for User {
                 content.insert_str(pos, &routes);
             } else if let Some(pos) = content.find("    // ─── Protected Routes") {
                 content.insert_str(pos, &routes);
-            } else if let Some(_) = content.find("}") {
+            } else if content.find("}").is_some() {
                 let last_brace = content.rfind("}").unwrap();
                 content.insert_str(last_brace, &routes);
             }
@@ -1507,7 +1507,7 @@ pub async fn handle_plugin_build(name: Option<&str>) {
                 let wasm_dest = Path::new("plugins").join(format!("{}.wasm", plugin));
 
                 if wasm_src.exists() {
-                    if let Ok(_) = fs::copy(&wasm_src, &wasm_dest) {
+                    if fs::copy(&wasm_src, &wasm_dest).is_ok() {
                         let size_bytes = fs::metadata(&wasm_dest).map(|m| m.len()).unwrap_or(0);
                         let size_kb = (size_bytes as f64) / 1024.0;
                         println!("✅ Berhasil! Binary tersimpan di: {:?} ({:.2} KB)", wasm_dest, size_kb);
@@ -1640,16 +1640,15 @@ pub async fn handle_clean(purge: bool) {
         .args(["sweep", "-m", "8GB"])
         .status();
 
-    if let Err(_) = sweep_status {
+    if sweep_status.is_err() {
         println!("   💡 cargo-sweep tidak terdeteksi. Silakan pasang: cargo install cargo-sweep");
     }
 
     let inc_path = Path::new("target/debug/incremental");
-    if inc_path.exists() {
-        if fs::remove_dir_all(inc_path).is_ok() {
+    if inc_path.exists()
+        && fs::remove_dir_all(inc_path).is_ok() {
             println!("   ✅ Sesi kompilasi inkremental usang dibersihkan.");
         }
-    }
 
     println!("\n🎉 Cache berhasil dioptimasi! Build aktif tetap hangat dan cepat.");
 }
@@ -1657,7 +1656,7 @@ pub async fn handle_clean(purge: bool) {
 const B64_CHARS_CLI: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 fn encode_base64_cli(bytes: &[u8]) -> String {
-    let mut result = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    let mut result = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let b0 = chunk[0] as usize;
         let b1 = if chunk.len() > 1 { chunk[1] as usize } else { 0 };
@@ -1778,7 +1777,7 @@ pub fn create_storage_link(base: &Path) -> Result<bool, String> {
         if status.status.success() {
             return Ok(true);
         }
-        return Err(String::from_utf8_lossy(&status.stderr).trim().to_string());
+        Err(String::from_utf8_lossy(&status.stderr).trim().to_string())
     }
 }
 

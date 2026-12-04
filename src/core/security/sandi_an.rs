@@ -1,12 +1,12 @@
-/// Mesin Kriptografi Nusantara — Enhanced Sandi A-N (Layer 0 Pre-Hash Engine)
-/// 
-/// Mengombinasikan arsitektur Hybrid:
-/// 1. S-Box Non-Linear Aritmatika (Substitusi Alfabet A-N simetris & Sandi Angka 0-5)
-/// 2. Cucuk Canting Byte Transposition (Interleaving pasangan indeks genap-ganjil)
-/// 3. Key-Dependent Dynamic Masking terikat APP_KEY (Mustahil di-reverse engineer)
-/// 4. Dual Envelope Versioning:
-///    - `$an1$` (Aksara Nusantara v1 Standard)
-///    - `$ank$` (Aksara Nusantara Hybrid Key-Dependent)
+//! Mesin Kriptografi Nusantara — Enhanced Sandi A-N (Layer 0 Pre-Hash Engine)
+//!
+//! Mengombinasikan arsitektur Hybrid:
+//! 1. S-Box Non-Linear Aritmatika (Substitusi Alfabet A-N simetris & Sandi Angka 0-5)
+//! 2. Cucuk Canting Byte Transposition (Interleaving pasangan indeks genap-ganjil)
+//! 3. Key-Dependent Dynamic Masking terikat APP_KEY (Mustahil di-reverse engineer)
+//! 4. Dual Envelope Versioning:
+//!    - `$an1$` (Aksara Nusantara v1 Standard)
+//!    - `$ank$` (Aksara Nusantara Hybrid Key-Dependent)
 
 pub const SANDI_AN_PREFIX: &str = "$an1$";
 pub const SANDI_ANK_PREFIX: &str = "$ank$";

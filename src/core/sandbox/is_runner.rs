@@ -322,7 +322,7 @@ impl IsScriptRunner {
     /// Evaluasi struktur perulangan: selama (cond) { ... }
     fn eval_while_statement(&self, code: &str, scope: &mut HashMap<String, Value>) -> Result<(Option<Value>, usize), SandboxError> {
         let open_brace = code.find('{').ok_or_else(|| SandboxError::Trap("Sintaks 'selama' tanpa kurung kurawal '{'".to_string()))?;
-        let kw_len = if code.starts_with("suwene") { 6 } else { 6 };
+        let kw_len = 6; // "suwene" / "selama"
         let cond_str = code[kw_len..open_brace].trim().trim_start_matches('(').trim_end_matches(')').trim();
 
         let body = Self::extract_balanced_braces(code, open_brace)

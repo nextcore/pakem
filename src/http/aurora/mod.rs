@@ -13,6 +13,7 @@ use crate::core::router::Router;
 /// - Auth: Login, Register, Logout
 /// - Dashboard: Ringkasan sistem dan profil
 /// - Profile: Edit nama/email dan ganti kata sandi
+///
 /// Lengkap dengan Zero-Panic Safety Boundary dan OWASP Security Headers.
 pub fn routes() -> Router<AppState> {
     Router::new()

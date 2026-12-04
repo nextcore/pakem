@@ -14,7 +14,7 @@ impl Server {
     pub async fn start(&self, router: Router) {
         let listener = TcpListener::bind(&self.addr)
             .await
-            .expect(&format!("❌ Gagal bind ke {}", self.addr));
+            .unwrap_or_else(|_| panic!("❌ Gagal bind ke {}", self.addr));
 
         println!("🔥 HTTP Server running on http://{}", self.addr);
 

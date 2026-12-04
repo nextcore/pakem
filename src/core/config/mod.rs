@@ -6,6 +6,12 @@ pub struct ConfigManager {
     settings: HashMap<String, String>,
 }
 
+impl Default for ConfigManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ConfigManager {
     /// Inisialisasi ConfigManager dengan memuat data dari environment variables.
     pub fn new() -> Self {

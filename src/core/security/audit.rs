@@ -25,6 +25,7 @@ pub struct AuditTrail;
 
 impl AuditTrail {
     /// Catat aktivitas sensitif ke berkas log audit (`storage/logs/audit.log`).
+    #[allow(clippy::too_many_arguments)]
     pub fn record(
         user_id: Option<String>,
         ip_address: &str,

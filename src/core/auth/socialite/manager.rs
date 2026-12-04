@@ -21,3 +21,9 @@ impl SocialiteManager {
         self.providers.get(name).cloned()
     }
 }
+
+impl Default for SocialiteManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}

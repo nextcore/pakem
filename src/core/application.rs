@@ -79,14 +79,16 @@ impl FromRef<AppState> for CsrfConfig {
     }
 }
 
+type AppMiddlewareFn = Arc<dyn Fn(Router<AppState>) -> Router<AppState> + Send + Sync>;
+
 #[allow(dead_code)]
 pub struct Application {
     container: Container,
     web_router: Option<Router<AppState>>,
     api_router: Option<Router<AppState>>,
-    global_middlewares: Vec<Arc<dyn Fn(Router<AppState>) -> Router<AppState> + Send + Sync>>,
-    web_middlewares: Vec<Arc<dyn Fn(Router<AppState>) -> Router<AppState> + Send + Sync>>,
-    api_middlewares: Vec<Arc<dyn Fn(Router<AppState>) -> Router<AppState> + Send + Sync>>,
+    global_middlewares: Vec<AppMiddlewareFn>,
+    web_middlewares: Vec<AppMiddlewareFn>,
+    api_middlewares: Vec<AppMiddlewareFn>,
     extra_routers: Vec<axum::Router<AppState>>,
     minimal_mode: bool,
 }
@@ -205,13 +207,13 @@ impl Application {
 
         let csrf_layer = CsrfLayer::new(csrf::config());
 
-        let mut web = self.web_router.clone().unwrap_or_else(|| Router::new());
+        let mut web = self.web_router.clone().unwrap_or_default();
         for mw in &self.web_middlewares {
             web = mw(web);
         }
         web = kernel.middleware_groups(web, "web");
 
-        let mut api = self.api_router.clone().unwrap_or_else(|| Router::new());
+        let mut api = self.api_router.clone().unwrap_or_default();
         for mw in &self.api_middlewares {
             api = mw(api);
         }
@@ -597,6 +599,12 @@ impl Application {
         let router = self.build_router((*state_arc).clone(), session_store);
         let server = Server::new(addr.to_string());
         server.start(router).await;
+    }
+}
+
+impl Default for Application {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

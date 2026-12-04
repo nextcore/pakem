@@ -79,3 +79,9 @@ impl BackupManager {
         Ok(())
     }
 }
+
+impl Default for BackupManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}

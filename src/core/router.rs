@@ -5,12 +5,14 @@ use std::sync::{Arc, Mutex};
 
 pub use axum::middleware::{from_fn, from_fn_with_state, Next};
 
+type RouteLayer<S> = Arc<dyn Fn(ax_router<S>) -> ax_router<S> + Send + Sync>;
+
 /// Pakem Router — fluent builder API yang membungkus axum::Router.
 #[derive(Clone)]
 pub struct Router<S = ()> {
     inner: ax_router<S>,
     prefix: String,
-    layers: Vec<Arc<dyn Fn(ax_router<S>) -> ax_router<S> + Send + Sync>>,
+    layers: Vec<RouteLayer<S>>,
     routes_doc: Arc<Mutex<Vec<crate::core::openapi::RouteDoc>>>,
 }
 
@@ -515,7 +517,7 @@ where
     pub fn export_postman(&self, path: impl AsRef<std::path::Path>, collection_name: &str, version: &str) -> std::io::Result<()> {
         let spec = self.openapi_spec(collection_name, version);
         let postman = spec.to_postman_collection(collection_name);
-        let json = serde_json::to_string_pretty(&postman).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        let json = serde_json::to_string_pretty(&postman).map_err(std::io::Error::other)?;
         std::fs::write(path, json)
     }
 

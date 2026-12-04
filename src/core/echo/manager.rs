@@ -72,7 +72,7 @@ impl EchoManager {
         let mut channels = self.channels.write().unwrap();
         channels
             .entry(channel.to_string())
-            .or_insert_with(HashSet::new)
+            .or_default()
             .insert(id);
     }
 
@@ -222,5 +222,11 @@ impl EchoManager {
             channel: req.channel_name.clone(),
             authorized,
         }
+    }
+}
+
+impl Default for EchoManager {
+    fn default() -> Self {
+        Self::new()
     }
 }

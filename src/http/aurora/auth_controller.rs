@@ -65,7 +65,7 @@ impl AuroraAuthController {
 
         // 1. Cek proteksi Brute-Force
         if let Err(e) = BruteForceGuard::check(&brute_key).await {
-            return req.back().with_error(&e.to_string()).go(&req).await;
+            return req.back().with_error(e.to_string()).go(&req).await;
         }
 
         // 2. Verifikasi Kredensial Pengguna via Database

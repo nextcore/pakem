@@ -22,6 +22,7 @@ pub enum WafMode {
 }
 
 impl WafMode {
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(raw: &str) -> Self {
         match raw.trim().to_ascii_lowercase().as_str() {
             "off" | "disabled" | "false" => Self::Off,
@@ -291,7 +292,8 @@ pub struct TelemetrySnapshot {
     pub cpu_cores: usize,
 }
 
-static TELEMETRY_CACHE: OnceLock<(Instant, Mutex<Option<(Instant, TelemetrySnapshot)>>)> = OnceLock::new();
+type TelemetryCacheEntry = (Instant, Mutex<Option<(Instant, TelemetrySnapshot)>>);
+static TELEMETRY_CACHE: OnceLock<TelemetryCacheEntry> = OnceLock::new();
 
 pub fn collect_system_telemetry() -> TelemetrySnapshot {
     let (boot_time, cache_lock) = TELEMETRY_CACHE.get_or_init(|| (Instant::now(), Mutex::new(None)));

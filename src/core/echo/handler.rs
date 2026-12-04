@@ -45,8 +45,8 @@ pub async fn echo_auth_handler(
     if payload.token.is_none() {
         if let Some(auth_header) = headers.get(axum::http::header::AUTHORIZATION) {
             if let Ok(auth_str) = auth_header.to_str() {
-                if auth_str.starts_with("Bearer ") {
-                    payload.token = Some(auth_str["Bearer ".len()..].to_string());
+                if let Some(stripped) = auth_str.strip_prefix("Bearer ") {
+                    payload.token = Some(stripped.to_string());
                 }
             }
         }
