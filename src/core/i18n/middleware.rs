@@ -13,17 +13,13 @@ pub async fn localization_middleware(
     mut req: Request,
     next: Next,
 ) -> Response {
-    let mut locale = state.config.get_or("APP_LOCALE", "en");
-
     // 1. Cek Query Parameter (?lang=id)
-    if let Some(query) = req.uri().query() {
-        if let Some(lang) = query
-            .split('&')
-            .find(|p| p.starts_with("lang="))
-            .map(|p| &p[5..])
-        {
-            locale = lang.to_string();
-        }
+    let locale = if let Some(lang) = req
+        .uri()
+        .query()
+        .and_then(|q| q.split('&').find_map(|p| p.strip_prefix("lang=")))
+    {
+        lang.to_string()
     }
     // 2. Cek Accept-Language Header
     else if let Some(accept_lang) = req
@@ -31,15 +27,17 @@ pub async fn localization_middleware(
         .get("accept-language")
         .and_then(|h| h.to_str().ok())
     {
-        let primary = accept_lang
+        accept_lang
             .split(',')
             .next()
             .unwrap_or("en")
             .split('-')
             .next()
-            .unwrap_or("en");
-        locale = primary.to_string();
-    }
+            .unwrap_or("en")
+            .to_string()
+    } else {
+        state.config.get_or("APP_LOCALE", "en")
+    };
 
     // Simpan locale ke dalam request extension agar bisa diakses oleh ViewEngine atau Handler
     req.extensions_mut().insert(Locale(locale));

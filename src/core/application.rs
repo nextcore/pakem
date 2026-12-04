@@ -5,7 +5,7 @@ use crate::core::security::csrf;
 use crate::core::session::store::PakemSessionStore;
 use crate::core::view::ViewEngine;
 use crate::database::{connection::DatabasePool, migration};
-use crate::http::middleware::{logger, security_headers};
+use crate::http::middleware::logger;
 use crate::http::server::Server;
 use axum::{
     extract::State,
@@ -302,8 +302,8 @@ impl Application {
             // .fallback(ErrorController::not_found)
             .with_state(state.clone())
             // ── Middleware dasar (urutan: dari luar ke dalam) ──────────────
+            // Catatan: `security_headers` sudah dipasang oleh `HttpKernel::global_middleware`.
             .layer(tower_http::compression::CompressionLayer::new())
-            .layer(from_fn(security_headers))
             .layer(from_fn_with_state(
                 state.clone(),
                 crate::core::rate_limit::rate_limit_middleware,

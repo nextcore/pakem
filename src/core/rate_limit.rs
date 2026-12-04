@@ -9,14 +9,45 @@ use axum::{
 use crate::core::application::AppState;
 use axum::extract::ConnectInfo;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, OnceLock};
 
 const MAX_RATE_LIMIT_BUCKETS: usize = 50_000;
+const RATE_SHARDS: usize = 64;
 
-static RATE_BUCKETS: LazyLock<Mutex<HashMap<String, RateLimitEntry>>> =
-    LazyLock::new(|| Mutex::new(HashMap::with_capacity(256)));
+static RATE_BUCKETS: LazyLock<Vec<Mutex<HashMap<Cow<'static, str>, RateLimitEntry>>>> =
+    LazyLock::new(|| {
+        (0..RATE_SHARDS)
+            .map(|_| Mutex::new(HashMap::with_capacity(16)))
+            .collect()
+    });
+
+#[inline]
+fn shard_index(key: &str) -> usize {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in key.as_bytes() {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    (hash as usize) & (RATE_SHARDS - 1)
+}
+
+#[inline]
+fn u64_to_header_value(mut n: u64) -> HeaderValue {
+    if n == 0 {
+        return HeaderValue::from_static("0");
+    }
+    let mut buf = [0u8; 20];
+    let mut idx = buf.len();
+    while n > 0 {
+        idx -= 1;
+        buf[idx] = b'0' + (n % 10) as u8;
+        n /= 10;
+    }
+    HeaderValue::from_bytes(&buf[idx..]).unwrap_or_else(|_| HeaderValue::from_static("0"))
+}
 
 /// Konfigurasi Rate Limiter yang bisa diatur via .env
 #[derive(Clone, Debug)]
@@ -41,6 +72,12 @@ impl RateLimitConfig {
     pub fn from_env() -> Self {
         let cfg = crate::config::rate_limit();
         Self::new(cfg.max_requests as u32, cfg.window_seconds)
+    }
+
+    /// Konfigurasi rate limit yang di-cache sekali di memori untuk menghindari overhead per-request.
+    pub fn cached() -> &'static Self {
+        static CACHED: OnceLock<RateLimitConfig> = OnceLock::new();
+        CACHED.get_or_init(Self::from_env)
     }
 
     /// Preset ketat untuk endpoint sensitif seperti login, register, forgot password
@@ -90,32 +127,58 @@ pub async fn rate_limit_middleware(
     req: Request<Body>,
     next: Next,
 ) -> Response {
-    let config = RateLimitConfig::from_env();
+    let config = RateLimitConfig::cached().clone();
     rate_limit_with_config(state, config, req, next).await
+}
+
+enum TrustedProxies {
+    None,
+    All,
+    List(Vec<String>),
+}
+
+fn trusted_proxies() -> &'static TrustedProxies {
+    static PROXIES: OnceLock<TrustedProxies> = OnceLock::new();
+    PROXIES.get_or_init(|| {
+        let raw = std::env::var("TRUSTED_PROXIES").unwrap_or_default();
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            TrustedProxies::None
+        } else if trimmed == "*" {
+            TrustedProxies::All
+        } else {
+            TrustedProxies::List(
+                trimmed
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+            )
+        }
+    })
 }
 
 /// Ekstrak IP klien dengan perlindungan anti-spoofing:
 /// hanya mempercayai `X-Forwarded-For` / `X-Real-IP` jika `TRUSTED_PROXIES` dikonfigurasi
 /// dan cocok dengan peer IP (atau `*`), serta memvalidasi format `IpAddr`.
-fn extract_client_ip(req: &Request<Body>) -> String {
+fn extract_client_ip(req: &Request<Body>) -> Cow<'static, str> {
     let peer_ip = req
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|ci| ci.0.ip());
 
-    let trusted_raw = std::env::var("TRUSTED_PROXIES").unwrap_or_default();
-    let is_trusted_proxy = if trusted_raw.trim() == "*" {
-        true
-    } else if trusted_raw.trim().is_empty() {
-        false
-    } else if let Some(peer) = peer_ip {
-        let peer_str = peer.to_string();
-        trusted_raw
-            .split(',')
-            .map(str::trim)
-            .any(|p| !p.is_empty() && p == peer_str)
-    } else {
-        false
+    let is_trusted_proxy = match trusted_proxies() {
+        TrustedProxies::All => true,
+        TrustedProxies::None => false,
+        TrustedProxies::List(list) => {
+            if let Some(peer) = peer_ip {
+                let peer_str = peer.to_string();
+                list.iter().any(|p| p == &peer_str)
+            } else {
+                false
+            }
+        }
     };
 
     if is_trusted_proxy {
@@ -127,7 +190,7 @@ fn extract_client_ip(req: &Request<Body>) -> String {
             .map(str::trim)
             .filter(|ip| ip.parse::<IpAddr>().is_ok())
         {
-            return forwarded.to_string();
+            return Cow::Owned(forwarded.to_string());
         }
         if let Some(real_ip) = req
             .headers()
@@ -136,13 +199,13 @@ fn extract_client_ip(req: &Request<Body>) -> String {
             .map(str::trim)
             .filter(|ip| ip.parse::<IpAddr>().is_ok())
         {
-            return real_ip.to_string();
+            return Cow::Owned(real_ip.to_string());
         }
     }
 
     peer_ip
-        .map(|ip| ip.to_string())
-        .unwrap_or_else(|| "local".to_string())
+        .map(|ip| Cow::Owned(ip.to_string()))
+        .unwrap_or(Cow::Borrowed("local"))
 }
 
 /// Middleware Rate Limiter dengan konfigurasi kustom (berguna untuk per-route).
@@ -159,20 +222,27 @@ pub async fn rate_limit_with_config(
         .as_secs();
 
     let (exceeded, window_remaining, requests_remaining) = {
-        let mut buckets = RATE_BUCKETS
+        let shard = &RATE_BUCKETS[shard_index(client_ip.as_ref())];
+        let mut buckets = shard
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
         // Cegah pertumbuhan memori tanpa batas saat serangan flood IP acak
-        if buckets.len() >= MAX_RATE_LIMIT_BUCKETS {
+        if buckets.len() >= (MAX_RATE_LIMIT_BUCKETS / RATE_SHARDS) {
             let max_age = config.window_seconds.max(60);
             buckets.retain(|_, v| now_secs.saturating_sub(v.window_start_secs) < max_age);
         }
 
-        let entry = buckets.entry(client_ip.clone()).or_insert(RateLimitEntry {
-            count: 0,
-            window_start_secs: now_secs,
-        });
+        if !buckets.contains_key(client_ip.as_ref()) {
+            buckets.insert(
+                client_ip.clone(),
+                RateLimitEntry {
+                    count: 0,
+                    window_start_secs: now_secs,
+                },
+            );
+        }
+        let entry = buckets.get_mut(client_ip.as_ref()).expect("bucket just inserted");
 
         if now_secs.saturating_sub(entry.window_start_secs) >= config.window_seconds {
             entry.count = 0;
@@ -413,16 +483,15 @@ pub async fn rate_limit_with_config(
     let mut response = next.run(req).await;
 
     // Inject X-RateLimit-* headers ke response
+    use axum::http::header::HeaderName;
     let headers = response.headers_mut();
     headers.insert(
-        "X-RateLimit-Limit",
-        HeaderValue::from_str(&config.max_requests.to_string())
-            .unwrap_or(HeaderValue::from_static("60")),
+        HeaderName::from_static("x-ratelimit-limit"),
+        u64_to_header_value(config.max_requests as u64),
     );
     headers.insert(
-        "X-RateLimit-Remaining",
-        HeaderValue::from_str(&requests_remaining.to_string())
-            .unwrap_or(HeaderValue::from_static("0")),
+        HeaderName::from_static("x-ratelimit-remaining"),
+        u64_to_header_value(requests_remaining as u64),
     );
 
     response

@@ -60,11 +60,14 @@ impl TelescopeManager {
     /// Menentukan apakah Telescope aktif.
     /// Default mati di production (`APP_ENV=production|prod`) kecuali `TELESCOPE_ENABLED=true`.
     pub fn is_enabled() -> bool {
-        if let Ok(flag) = std::env::var("TELESCOPE_ENABLED") {
-            return matches!(flag.to_ascii_lowercase().as_str(), "true" | "1" | "yes");
-        }
-        let env = std::env::var("APP_ENV").unwrap_or_else(|_| "local".to_string());
-        !matches!(env.to_ascii_lowercase().as_str(), "production" | "prod")
+        static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ENABLED.get_or_init(|| {
+            if let Ok(flag) = std::env::var("TELESCOPE_ENABLED") {
+                return matches!(flag.to_ascii_lowercase().as_str(), "true" | "1" | "yes");
+            }
+            let env = std::env::var("APP_ENV").unwrap_or_else(|_| "local".to_string());
+            !matches!(env.to_ascii_lowercase().as_str(), "production" | "prod")
+        })
     }
 
     /// Mencatat entri baru ke dalam buffer dengan redaksi otomatis field sensitif.

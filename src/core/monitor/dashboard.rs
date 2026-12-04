@@ -12,22 +12,22 @@ use serde::Deserialize;
 use serde_json::json;
 use tower_sessions::Session;
 
-fn extract_client_ip(headers: &HeaderMap) -> String {
+fn extract_client_ip(headers: &HeaderMap) -> &str {
     if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
         if let Some(first) = xff.split(',').next() {
             let trimmed = first.trim();
             if !trimmed.is_empty() {
-                return trimmed.to_string();
+                return trimmed;
             }
         }
     }
     if let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
         let trimmed = xri.trim();
         if !trimmed.is_empty() {
-            return trimmed.to_string();
+            return trimmed;
         }
     }
-    "127.0.0.1".to_string()
+    "127.0.0.1"
 }
 
 /// Middleware Mini WAF ringan: mendeteksi serangan (SQLi, XSS, LFI, CmdInj) dan memblokir IP / request sesuai mode.
@@ -51,7 +51,7 @@ pub async fn waf_middleware(req: AxumRequest, next: Next) -> Response {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
 
-    match WafEngine::global().inspect_request(&ip, method, path_and_query, user_agent) {
+    match WafEngine::global().inspect_request(ip, method, path_and_query, user_agent) {
         WafDecision::Allow => next.run(req).await,
         WafDecision::Flagged(inc) => {
             tracing::warn!(

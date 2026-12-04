@@ -177,12 +177,25 @@ impl WafEngine {
             .replace("%7c", "|")
     }
 
+    /// Pencarian substring ASCII case-insensitive tanpa alokasi heap.
+    #[inline]
+    fn contains_ascii_ci(haystack: &[u8], needle: &[u8]) -> bool {
+        if needle.is_empty() {
+            return true;
+        }
+        if haystack.len() < needle.len() {
+            return false;
+        }
+        haystack
+            .windows(needle.len())
+            .any(|w| w.eq_ignore_ascii_case(needle))
+    }
+
     /// Memindai string input terhadap signature serangan web umum (SQLi, XSS, LFI, CmdInj).
     pub fn scan_signature(input: &str) -> Option<(&'static str, &'static str)> {
         if input.is_empty() {
             return None;
         }
-        let norm = Self::normalize_for_scan(input);
 
         const SIGNATURES: &[(&str, &str)] = &[
             ("Path Traversal / LFI", "../"),
@@ -211,7 +224,20 @@ impl WafEngine {
             ("Command Injection", "| sh "),
         ];
 
-        for (threat, pat) in SIGNATURES {
+        // Fast-path zero-allocation untuk URL/header normal tanpa encoding `%` atau `+`.
+        if !input.as_bytes().iter().any(|&b| b == b'%' || b == b'+') {
+            let bytes = input.as_bytes();
+            for &(threat, pat) in SIGNATURES {
+                if Self::contains_ascii_ci(bytes, pat.as_bytes()) {
+                    return Some((threat, pat));
+                }
+            }
+            return None;
+        }
+
+        let norm = Self::normalize_for_scan(input);
+
+        for &(threat, pat) in SIGNATURES {
             if norm.contains(pat) {
                 return Some((threat, pat));
             }

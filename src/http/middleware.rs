@@ -59,10 +59,28 @@ pub fn validate_required_headers(req: &Request, required_headers: &[&str]) -> Re
 
 // ─── Request Logger ────────────────────────────────────────────────────────────
 
+fn is_http_log_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        if let Ok(flag) = std::env::var("HTTP_LOG") {
+            return matches!(flag.to_ascii_lowercase().as_str(), "true" | "1" | "yes");
+        }
+        let env = std::env::var("APP_ENV").unwrap_or_else(|_| "local".to_string());
+        !matches!(env.to_ascii_lowercase().as_str(), "production" | "prod")
+    })
+}
+
 /// Middleware logger — mencatat setiap HTTP request ke terminal dengan warna.
+///
+/// Otomatis nonaktif di `APP_ENV=production|prod` (kecuali `HTTP_LOG=true`) agar
+/// bebas dari bottleneck lock `stdout` pada concurrency tinggi.
 ///
 /// Format: `[METHOD] /path → STATUS (ms)`
 pub async fn logger(req: Request, next: Next) -> Response {
+    if !is_http_log_enabled() {
+        return next.run(req).await;
+    }
+
     let method = req.method().clone();
     let path = req.uri().path().to_string();
     let start = Instant::now();
@@ -332,49 +350,68 @@ pub async fn permission_required(req: Request, next: Next, permission: &str) -> 
 
 /// Middleware untuk menambahkan Security Headers dan Caching Headers standar industri.
 pub async fn security_headers(req: Request, next: Next) -> Response {
-    let path = req.uri().path().to_string();
+    use axum::http::header::{HeaderName, HeaderValue};
+
+    let (is_well_known, is_static) = {
+        let path = req.uri().path();
+        let wk = path.starts_with("/.well-known/") || path == "/llms.txt";
+        let st = path.starts_with("/assets/")
+            || path.starts_with("/img/")
+            || path.starts_with("/fonts/")
+            || path.starts_with("/lib/")
+            || path.starts_with("/sound/")
+            || path.ends_with(".css")
+            || path.ends_with(".js")
+            || path.ends_with(".woff2")
+            || path.ends_with(".woff")
+            || path.ends_with(".ttf")
+            || path.ends_with(".webp")
+            || path.ends_with(".avif")
+            || path.ends_with(".png")
+            || path.ends_with(".jpg")
+            || path.ends_with(".jpeg")
+            || path.ends_with(".svg")
+            || path.ends_with(".ico")
+            || path.ends_with(".webmanifest");
+        (wk, st)
+    };
+
     let mut response = next.run(req).await;
     let headers = response.headers_mut();
 
-    headers.insert("X-Content-Type-Options", "nosniff".parse().unwrap());
-    headers.insert("X-Frame-Options", "SAMEORIGIN".parse().unwrap());
-    headers.insert("X-XSS-Protection", "1; mode=block".parse().unwrap());
     headers.insert(
-        "Strict-Transport-Security",
-        "max-age=31536000; includeSubDomains".parse().unwrap(),
+        HeaderName::from_static("x-content-type-options"),
+        HeaderValue::from_static("nosniff"),
     );
     headers.insert(
-        "Referrer-Policy",
-        "strict-origin-when-cross-origin".parse().unwrap(),
+        HeaderName::from_static("x-frame-options"),
+        HeaderValue::from_static("SAMEORIGIN"),
+    );
+    headers.insert(
+        HeaderName::from_static("x-xss-protection"),
+        HeaderValue::from_static("1; mode=block"),
+    );
+    headers.insert(
+        HeaderName::from_static("strict-transport-security"),
+        HeaderValue::from_static("max-age=31536000; includeSubDomains"),
+    );
+    headers.insert(
+        HeaderName::from_static("referrer-policy"),
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
     );
 
-    if path.starts_with("/.well-known/") || path == "/llms.txt" {
-        headers.insert("Access-Control-Allow-Origin", "*".parse().unwrap());
+    if is_well_known {
+        headers.insert(
+            axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            HeaderValue::from_static("*"),
+        );
     }
 
     // Cache-Control 1 tahun untuk static assets (Lighthouse: Use efficient cache lifetimes)
-    if path.starts_with("/assets/")
-        || path.starts_with("/img/")
-        || path.starts_with("/fonts/")
-        || path.starts_with("/lib/")
-        || path.starts_with("/sound/")
-        || path.ends_with(".css")
-        || path.ends_with(".js")
-        || path.ends_with(".woff2")
-        || path.ends_with(".woff")
-        || path.ends_with(".ttf")
-        || path.ends_with(".webp")
-        || path.ends_with(".avif")
-        || path.ends_with(".png")
-        || path.ends_with(".jpg")
-        || path.ends_with(".jpeg")
-        || path.ends_with(".svg")
-        || path.ends_with(".ico")
-        || path.ends_with(".webmanifest")
-    {
+    if is_static {
         headers.insert(
             axum::http::header::CACHE_CONTROL,
-            "public, max-age=31536000, immutable".parse().unwrap(),
+            HeaderValue::from_static("public, max-age=31536000, immutable"),
         );
     }
 

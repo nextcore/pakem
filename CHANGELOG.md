@@ -4,6 +4,18 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-04
+
+### ⚡ Tuning Performa Full-Stack Default Middleware & Benchmark Update
+- **Middleware Hot-Path (`src/core/application.rs`, `src/http/middleware.rs`, `src/core/rate_limit.rs`, `src/core/monitor/`, `src/core/telescope/manager.rs`, `src/core/i18n/middleware.rs`)**:
+  - Menghapus pemasangan ganda `security_headers` di `Application::build_router` (sudah diterapkan oleh `HttpKernel::global_middleware`) dan mengubah header security menjadi zero-alloc (`HeaderName::from_static` / `HeaderValue::from_static`).
+  - Menambahkan `is_http_log_enabled()` (`OnceLock`) pada `logger` agar nonaktif di `APP_ENV=production|prod` (kecuali `HTTP_LOG=true`), menghilangkan bottleneck mutex `stdout` per request.
+  - Memecah `RATE_BUCKETS` menjadi **64 shard** (`Mutex<HashMap<Cow<'static, str>, RateLimitEntry>>`), meng-cache `RateLimitConfig::cached()` & `trusted_proxies()` via `OnceLock`, dan memformat `X-RateLimit-*` di stack tanpa alokasi heap.
+  - Menambahkan fast-path zero-allocation (`contains_ascii_ci`) di `WafEngine::scan_signature`, `&str` `extract_client_ip`, caching `TelescopeManager::is_enabled()` via `OnceLock`, serta urutan cek query/header sebelum fallback config di `localization_middleware`.
+- **Dependensi & Benchmark (`Cargo.toml`, `benches/README.md`)**:
+  - Memperbarui dependensi ke `pakem-blade = "1.1.4"`.
+  - Memperbarui `benches/README.md` dengan hasil ukur `Pakem 1.3.0` (`c=64`, `5s`, `err=0`): Full-Stack Default melonjak **5.1x–5.4x** dari `6,730–6,948 RPS` menjadi **`35,600–36,419 RPS`** (`p99 = 3.37–3.54 ms`), dan `/db-users` mencapai **`47,760.6 RPS`** (`+40%`).
+
 ## [1.3.0] - 2026-12-04
 
 ### ✨ Pakem DX Evolution (Response, Validation, Controller, Service & Docs)
