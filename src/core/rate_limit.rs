@@ -17,12 +17,13 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 const MAX_RATE_LIMIT_BUCKETS: usize = 50_000;
 const RATE_SHARDS: usize = 64;
 
-static RATE_BUCKETS: LazyLock<Vec<Mutex<HashMap<Cow<'static, str>, RateLimitEntry>>>> =
-    LazyLock::new(|| {
-        (0..RATE_SHARDS)
-            .map(|_| Mutex::new(HashMap::with_capacity(16)))
-            .collect()
-    });
+type RateBucketShard = Mutex<HashMap<Cow<'static, str>, RateLimitEntry>>;
+
+static RATE_BUCKETS: LazyLock<Vec<RateBucketShard>> = LazyLock::new(|| {
+    (0..RATE_SHARDS)
+        .map(|_| Mutex::new(HashMap::with_capacity(16)))
+        .collect()
+});
 
 #[inline]
 fn shard_index(key: &str) -> usize {
