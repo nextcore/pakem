@@ -25,7 +25,7 @@ async fn main() {
         println!("\x1b[33mSilakan copy dari .env.example untuk konfigurasi dasar:\x1b[0m");
         println!("  \x1b[1mcp .env.example .env\x1b[0m\n");
     } else {
-        dotenv::dotenv().ok();
+        dotenvy::dotenv().ok();
         let db_url = std::env::var("DATABASE_URL").unwrap_or_default();
         let db_conn = std::env::var("DB_CONNECTION").unwrap_or_default();
 

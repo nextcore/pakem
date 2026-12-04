@@ -29,7 +29,7 @@ futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_urlencoded = "0.7"
-dotenv = "0.15"
+dotenvy = "0.15"
 url = "2"
 async-trait = "0.1"
 tracing = "0.1"
@@ -59,7 +59,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 rand = "0.8"
 rustyline = { version = "14.0", optional = true }
 tokio-cron-scheduler = { version = "0.10", optional = true }
-zip = "2.2"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 walkdir = "2"
 wasmi = { version = "2.0", optional = true }
 sysinfo = { version = "0.33", optional = true }

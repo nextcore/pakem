@@ -159,7 +159,7 @@ enum Commands {
 
 #[tokio::main]
 async fn main() {
-    dotenv::dotenv().ok();
+    dotenvy::dotenv().ok();
     let cli = Cli::parse();
 
     match cli.command {

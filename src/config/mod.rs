@@ -70,7 +70,7 @@ impl PakemConfig {
 /// Memuat file `.env` (jika ada) dan menginisialisasi cache global `PakemConfig` satu kali.
 pub fn init() -> &'static PakemConfig {
     GLOBAL_CONFIG.get_or_init(|| {
-        let _ = dotenv::dotenv();
+        let _ = dotenvy::dotenv();
         PakemConfig::from_env()
     })
 }

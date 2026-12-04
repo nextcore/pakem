@@ -483,7 +483,7 @@ async fn prepare_demo_workspace() -> Result<(), Box<dyn std::error::Error>> {
             "APP_NAME=KontakManajer\nAPP_ENV=development\nAPP_KEY=pakem-contact-manager-demo-key-32bytes\nJWT_SECRET=pakem-contact-manager-jwt-secret-key!\nDB_CONNECTION=sqlite\nDB_DATABASE=contact_manager.sqlite\n",
         )?;
     }
-    dotenv::dotenv().ok();
+    dotenvy::dotenv().ok();
 
     // Tulis template Blade profesional ke resources/views/
     std::fs::write("resources/views/layouts/app.blade.rs", LAYOUT_BLADE)?;
