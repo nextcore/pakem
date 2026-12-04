@@ -1754,7 +1754,7 @@ pub fn create_storage_link(base: &Path) -> Result<bool, String> {
     {
         std::os::unix::fs::symlink("../storage/app/public", &link_path)
             .map_err(|e| format!("Gagal membuat symlink {}: {}", link_path.display(), e))?;
-        return Ok(true);
+        Ok(true)
     }
 
     #[cfg(windows)]
