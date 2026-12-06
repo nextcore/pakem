@@ -2,12 +2,11 @@ use pakem::database::connection::DatabasePool;
 use pakem::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::FromRow;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use uuid::Uuid;
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[table("test_contacts")]
 pub struct TestContact {
     pub id: i64,

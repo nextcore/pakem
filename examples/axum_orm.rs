@@ -7,9 +7,8 @@ use axum::{extract::State, routing::get, Json, Router};
 use pakem::database::connection::DatabasePool;
 use pakem::prelude::*;
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[table("users")]
 pub struct User {
     pub id: i64,

@@ -4,7 +4,7 @@ use pakem::support::{json_decode, json_encode};
 use pakem::PakemModel;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, sqlx::FromRow, PakemModel)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, PakemModel)]
 #[table("users")]
 struct User {
     #[primary_key]

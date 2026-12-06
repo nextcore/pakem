@@ -1,9 +1,8 @@
 use pakem::database::connection::DatabasePool;
 use pakem::prelude::*;
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[table("p3_authors")]
 pub struct P3Author {
     pub id: i64,
@@ -11,7 +10,7 @@ pub struct P3Author {
     pub role: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[table("p3_books")]
 pub struct P3Book {
     pub id: i64,

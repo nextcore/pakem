@@ -1,11 +1,10 @@
 use pakem::database::connection::DatabasePool;
 use pakem::prelude::*;
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 use std::hint::black_box;
 use std::time::Instant;
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[table("bench_users")]
 pub struct BenchUser {
     pub id: i64,

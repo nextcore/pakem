@@ -93,7 +93,7 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 1. **Macro Derivation**:
    Setiap entitas model **WAJIB** menambahkan derive:
    ```rust
-   #[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+   #[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
    #[table("nama_tabel")]
    pub struct User {
        pub id: i64,
@@ -142,7 +142,7 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 
 6. **Pola Standar Pembuatan CRUD Lengkap (Eloquent + Controller + View)**:
    Saat AI atau developer membuat fitur CRUD baru (baik di proyek baru/starter maupun modul baru), ikuti pola baku berikut:
-   - **Model (`PakemModel`)**: Definisikan struct dengan `#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]` dan `#[table("...")]`.
+   - **Model (`PakemModel`)**: Definisikan struct dengan `#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]` dan `#[table("...")]` (`FromRow` sudah otomatis di-generate oleh `PakemModel`).
    - **Controller (`req: Request`)**:
      - `index`: `let items = Item::query(req.db()).order_by("id", "DESC").get().await.unwrap_or_default();` lalu `View::make("items.index").with("items", items).render(req).await`.
      - `store`: Validasi input (atau `PakemMultipart` jika ada upload gambar dengan `form.store_image(req.storage(), "image", "items", 2, None).await`), simpan dengan `item.save(req.db()).await`, lalu `req.redirect("/items").with_success("Berhasil disimpan!").go(req).await`.

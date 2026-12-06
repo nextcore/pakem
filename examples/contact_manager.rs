@@ -19,13 +19,12 @@ use pakem::core::validation::ValidatedForm;
 use pakem::database::connection::DatabasePool;
 use pakem::prelude::*;
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 use std::path::PathBuf;
 use validator::Validate;
 
 // ─── 1. Models ───────────────────────────────────────────────────────────────
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[pakem(table = "users", naming = "snake_plural")]
 pub struct ContactUser {
     pub id: i64,
@@ -35,7 +34,7 @@ pub struct ContactUser {
     pub role: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[pakem(table = "contacts", naming = "snake_plural")]
 pub struct Contact {
     pub id: i64,

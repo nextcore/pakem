@@ -1,8 +1,7 @@
 use pakem::prelude::*;
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel, PartialEq)]
 #[pakem(table = "contacts")]
 pub struct Contact {
     pub id: i64,
@@ -237,7 +236,7 @@ async fn test_beautiful_controller_routes() {
     res.assert_status(axum::http::StatusCode::OK);
 }
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel, PartialEq)]
 #[pakem(table = "test_users")]
 pub struct TestUser {
     pub id: i64,
@@ -247,7 +246,7 @@ pub struct TestUser {
     pub deleted_at: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel, PartialEq)]
 #[pakem(table = "test_posts")]
 pub struct TestPost {
     pub id: i64,
@@ -258,7 +257,7 @@ pub struct TestPost {
     pub deleted_at: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel, PartialEq)]
 #[pakem(table = "test_profiles")]
 pub struct TestProfile {
     pub id: i64,
@@ -269,7 +268,7 @@ pub struct TestProfile {
     pub deleted_at: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel, PartialEq)]
 #[pakem(table = "test_tags")]
 pub struct TestTag {
     pub id: i64,

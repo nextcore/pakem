@@ -8,11 +8,10 @@ use pakem::prelude::*;
 use pakem::testing::TestApp;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sqlx::FromRow;
 use tower::ServiceExt;
 use validator::Validate;
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[table("products")]
 struct Product {
     pub id: i64,
