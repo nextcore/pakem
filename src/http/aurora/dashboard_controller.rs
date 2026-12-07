@@ -2,7 +2,6 @@ use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use sqlx::Row;
 use crate::core::request::Request;
-use crate::core::view::View;
 
 pub struct AuroraDashboardController;
 
@@ -24,8 +23,9 @@ impl AuroraDashboardController {
                 return req
                     .redirect("/login")
                     .with_error("Silakan masuk terlebih dahulu.")
-                    .go(&req)
-                    .await;
+                    .go()
+                    .await
+                    .into_response();
             }
         };
 
@@ -76,12 +76,12 @@ impl AuroraDashboardController {
             }
         }
 
-        View::make("aurora.dashboard.index")
+        req.view("aurora.dashboard.index")
             .with("title", "Dashboard — Pakem Aurora")
             .with("user", user)
             .with("total_users", total_users)
             .with("users_list", users_list)
-            .render(&req)
+            .render()
             .await
             .into_response()
     }

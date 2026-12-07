@@ -4,7 +4,6 @@ use validator::Validate;
 use crate::core::auth::Auth;
 use crate::core::request::Request;
 use crate::core::validation::ValidatedForm;
-use crate::core::view::View;
 
 pub struct AuroraProfileController;
 
@@ -33,15 +32,16 @@ impl AuroraProfileController {
                 return req
                     .redirect("/login")
                     .with_error("Silakan masuk terlebih dahulu.")
-                    .go(&req)
-                    .await;
+                    .go()
+                    .await
+                    .into_response();
             }
         };
 
-        View::make("aurora.profile.edit")
+        req.view("aurora.profile.edit")
             .with("title", "Pengaturan Profil — Pakem Aurora")
             .with("user", user)
-            .render(&req)
+            .render()
             .await
             .into_response()
     }
@@ -50,7 +50,7 @@ impl AuroraProfileController {
     pub async fn update(req: Request, form: ValidatedForm<UpdateProfileForm>) -> Response {
         let auth_user = match &req.user {
             Some(u) => u.clone(),
-            None => return req.redirect("/login").go(&req).await,
+            None => return req.redirect("/login").go().await.into_response(),
         };
 
         let f = &form.0;
@@ -75,21 +75,23 @@ impl AuroraProfileController {
             return req
                 .back()
                 .with_success("Profil Anda berhasil diperbarui.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         req.back()
             .with_error("Gagal memperbarui profil.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 
     /// POST /profile/password — Mengganti kata sandi dengan verifikasi password lama
     pub async fn change_password(req: Request, form: ValidatedForm<ChangePasswordForm>) -> Response {
         let auth_user = match &req.user {
             Some(u) => u.clone(),
-            None => return req.redirect("/login").go(&req).await,
+            None => return req.redirect("/login").go().await.into_response(),
         };
 
         let f = &form.0;
@@ -98,8 +100,9 @@ impl AuroraProfileController {
             return req
                 .back()
                 .with_error("Konfirmasi password baru tidak cocok.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         let user_id: i64 = auth_user.sub.parse().unwrap_or(0);
@@ -115,8 +118,9 @@ impl AuroraProfileController {
                 return req
                     .back()
                     .with_error("Kata sandi saat ini salah.")
-                    .go(&req)
-                    .await;
+                    .go()
+                    .await
+                    .into_response();
             }
 
             let new_hash = Auth::make_hash(&f.new_password);
@@ -137,13 +141,15 @@ impl AuroraProfileController {
             return req
                 .back()
                 .with_success("Kata sandi Anda berhasil diperbarui.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         req.back()
             .with_error("Gagal mengubah kata sandi.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 }

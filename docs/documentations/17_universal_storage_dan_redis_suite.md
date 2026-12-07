@@ -106,7 +106,10 @@ let profile: Option<User> = Cache::get("user:profile:101").await;
 // 3. Pattern Remember (Cache-Aside Pattern)
 // Jika ada di cache, langsung kembalikan. Jika belum, jalankan query lalu simpan otomatis.
 let top_products = Cache::remember("dashboard:top_products", 600, || async {
-    Product::query(db).order_by("sales", "DESC").limit(5).get().await.unwrap_or_default()
+    match Product::query(db).order_by("sales", "DESC").limit(5).get().await {
+        Ok(list) => list,
+        Err(_) => Vec::new(),
+    }
 }).await;
 
 // 4. Hapus cache spesifik & flush seluruh cache

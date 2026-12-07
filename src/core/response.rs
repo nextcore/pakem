@@ -155,6 +155,10 @@ impl Redirect {
 
     /// Helper paling sakti: Kirim redirect sekaligus sinkronisasi token CSRF.
     /// Menerima `req` (tanpa `&`) maupun `&req` untuk kompatibilitas.
+    #[deprecated(
+        since = "1.4.0",
+        note = "Gunakan `req.redirect(\"/path\").go().await` atau `req.back().go().await` tanpa argumen"
+    )]
     pub async fn go<R: std::borrow::Borrow<crate::core::request::Request>>(
         self,
         req: R,
@@ -168,6 +172,68 @@ impl Redirect {
 
         let redirect = axum::response::Redirect::to(&path);
         (token, redirect).into_response()
+    }
+}
+
+/// Redirect builder yang sudah terikat dengan konteks `Request` sehingga `.go().await`
+/// tidak lagi membutuhkan parameter `req`.
+pub struct BoundRedirect {
+    redirect: Redirect,
+    session: tower_sessions::Session,
+    token: axum_csrf::CsrfToken,
+}
+
+impl BoundRedirect {
+    pub fn from_request(path: &str, req: &crate::core::request::Request) -> Self {
+        Self {
+            redirect: Redirect::to(path),
+            session: req.session.clone(),
+            token: req.token.clone(),
+        }
+    }
+
+    /// Menambahkan pesan sukses
+    pub fn with_success(mut self, message: impl AsRef<str>) -> Self {
+        self.redirect = self.redirect.with_success(message);
+        self
+    }
+
+    /// Menambahkan pesan error
+    pub fn with_error(mut self, message: impl AsRef<str>) -> Self {
+        self.redirect = self.redirect.with_error(message);
+        self
+    }
+
+    /// Menambahkan pesan info
+    pub fn with_info(mut self, message: impl AsRef<str>) -> Self {
+        self.redirect = self.redirect.with_info(message);
+        self
+    }
+
+    /// Menambahkan pesan warning
+    pub fn with_warning(mut self, message: impl AsRef<str>) -> Self {
+        self.redirect = self.redirect.with_warning(message);
+        self
+    }
+
+    /// Menambahkan error validasi spesifik
+    pub fn with_errors(mut self, errors: std::collections::HashMap<String, String>) -> Self {
+        self.redirect = self.redirect.with_errors(errors);
+        self
+    }
+
+    /// Menambahkan input lama (Old Input)
+    pub fn with_input<S: Serialize>(mut self, input: S) -> Self {
+        self.redirect = self.redirect.with_input(input);
+        self
+    }
+
+    /// Eksekusi flash session, sinkronisasi token CSRF, dan kembalikan response redirect.
+    pub async fn go(self) -> crate::prelude::PakemResult {
+        let path = self.redirect.path.clone();
+        let _ = self.redirect.send(&self.session).await;
+        let redirect = axum::response::Redirect::to(&path);
+        Ok((self.token, redirect).into_response())
     }
 }
 

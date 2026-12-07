@@ -1,21 +1,17 @@
-use axum::response::IntoResponse;
-use pakem::core::response::Redirect;
-use pakem::core::view::View;
-use serde_json::json;
-use pakem::core::auth::Auth;
 use crate::app::models::user::User;
-use pakem::core::validation::ValidatedForm;
-use pakem::core::request::Request;
+use pakem::core::auth::Auth;
 use pakem::pakem_form;
+use pakem::prelude::*;
+use serde_json::json;
 
 #[pakem_form]
 pub struct RegisterForm {
     #[rule("required|min:3")]
     pub name: String,
-    
+
     #[rule("required|email")]
     pub email: String,
-    
+
     #[rule("required|min:6")]
     pub password: String,
 
@@ -27,10 +23,10 @@ pub struct RegisterForm {
 pub struct LoginForm {
     #[rule("required|email")]
     pub email: String,
-    
+
     #[rule("required")]
     pub password: String,
-    
+
     pub csrf_token: String,
 }
 
@@ -38,62 +34,71 @@ pub struct AuthController;
 
 impl AuthController {
     /// GET /auth/login — Tampilkan halaman login (HTML)
-    pub async fn show_login(req: Request) -> impl IntoResponse {
-        // Redirect jika sudah login
+    pub async fn show_login(req: Request) -> PakemResult {
         if req.user.is_some() {
-            return Redirect::to("/dashboard").go(&req).await
+            return req.redirect("/dashboard").go().await;
         }
 
-        View::make("auth.login")
-            .with("csrf_token", req.token.authenticity_token().unwrap())
-            .render(&req)
-            .await
-            .into_response(req.token)
+        req.view("auth.login").render().await
     }
 
     /// GET /auth/register — Tampilkan halaman registrasi (HTML)
-    pub async fn show_register(req: Request) -> impl IntoResponse {
-        View::make("auth.register")
-            .with("csrf_token", req.token.authenticity_token().unwrap())
-            .render(&req)
-            .await
-            .into_response(req.token)
+    pub async fn show_register(req: Request) -> PakemResult {
+        req.view("auth.register").render().await
     }
 
     /// POST /auth/register — Proses pendaftaran user baru
     pub async fn register(
         req: Request,
         ValidatedForm(form): ValidatedForm<RegisterForm>,
-    ) -> impl IntoResponse {
-        // 1. Validasi CSRF
+    ) -> PakemResult {
         if req.token.verify(&form.csrf_token).is_err() {
-             return Redirect::to("/auth/register").with_error("Invalid CSRF Token").go(&req).await
+            return req
+                .redirect("/auth/register")
+                .with_error("Invalid CSRF Token")
+                .go()
+                .await;
         }
 
-        // 2. Validasi Password Confirmation
         if form.password != form.password_confirmation {
             let mut errors = std::collections::HashMap::new();
-            errors.insert("password".to_string(), "Konfirmasi password tidak cocok.".to_string());
-            
-            return Redirect::to("/auth/register")
+            errors.insert(
+                "password".to_string(),
+                "Konfirmasi password tidak cocok.".to_string(),
+            );
+
+            return req
+                .redirect("/auth/register")
                 .with_errors(errors)
                 .with_input(json!({"name": form.name, "email": form.email}))
-                .go(&req).await
+                .go()
+                .await;
         }
 
-        // 3. Proses Simpan
         let hashed_password = pakem::core::auth::hash::make(&form.password);
-        
+
         let result = sqlx::query("INSERT INTO users (name, email, password, role, created_at, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
-            .bind(&form.name).bind(&form.email).bind(&hashed_password).bind("user")
-            .execute(&req.state.db().pool).await;
+            .bind(&form.name)
+            .bind(&form.email)
+            .bind(&hashed_password)
+            .bind("user")
+            .execute(&req.db().pool)
+            .await;
 
         match result {
-            Ok(_) => Redirect::to("/auth/login").with_success("Registrasi Berhasil! Silakan Login.").go(&req).await,
-            Err(_) => Redirect::to("/auth/register")
-                .with_input(json!({"name": form.name, "email": form.email}))
-                .with_error("Registrasi Gagal: Email mungkin sudah terdaftar.")
-                .go(&req).await
+            Ok(_) => {
+                req.redirect("/auth/login")
+                    .with_success("Registrasi Berhasil! Silakan Login.")
+                    .go()
+                    .await
+            }
+            Err(_) => {
+                req.redirect("/auth/register")
+                    .with_input(json!({"name": form.name, "email": form.email}))
+                    .with_error("Registrasi Gagal: Email mungkin sudah terdaftar.")
+                    .go()
+                    .await
+            }
         }
     }
 
@@ -101,33 +106,43 @@ impl AuthController {
     pub async fn login(
         req: Request,
         ValidatedForm(form): ValidatedForm<LoginForm>,
-    ) -> impl IntoResponse {
-        // 1. Validasi CSRF
+    ) -> PakemResult {
         if req.token.verify(&form.csrf_token).is_err() {
-             return Redirect::to("/auth/login").with_error("Invalid CSRF Token").go(&req).await
+            return req
+                .redirect("/auth/login")
+                .with_error("Invalid CSRF Token")
+                .go()
+                .await;
         }
 
-        // 2. Autentikasi menggunakan Facade Auth
-        let user = User::find_by_email(req.state.db(), &form.email).await.ok();
+        let user = User::find_by_email(req.db(), &form.email).await.ok();
 
         if let Some(u) = user {
             if Auth::check(&form.password, &u.password) {
                 let auth_user = Auth::user(u.id, u.email, u.role);
                 let _ = Auth::login(&req.session, auth_user).await;
-                
-                return Redirect::to("/dashboard").with_success("Selamat Datang kembali!").go(&req).await
+
+                return req
+                    .redirect("/dashboard")
+                    .with_success("Selamat Datang kembali!")
+                    .go()
+                    .await;
             }
         }
-        
-        Redirect::to("/auth/login")
+
+        req.redirect("/auth/login")
             .with_input(json!({"email": form.email}))
             .with_error("Email atau Password salah.")
-            .go(&req).await
+            .go()
+            .await
     }
 
     /// GET /auth/logout — Hapus sesi login
-    pub async fn logout(req: Request) -> impl IntoResponse {
+    pub async fn logout(req: Request) -> PakemResult {
         Auth::logout(&req.session).await;
-        Redirect::to("/auth/login").with_success("Anda telah berhasil logout.").go(&req).await
+        req.redirect("/auth/login")
+            .with_success("Anda telah berhasil logout.")
+            .go()
+            .await
     }
 }

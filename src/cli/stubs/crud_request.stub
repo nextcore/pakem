@@ -1,8 +1,14 @@
-use pakem::pakem_form;
+use serde::{Deserialize, Serialize};
+use validator::Validate;
 
-#[pakem_form]
-pub struct {{name}}Request {
+/// Input untuk membuat data {{name}} baru.
+#[derive(Debug, Deserialize, Serialize, Validate, Clone)]
+pub struct Create{{name}}Request {
     {{fields}}
-    
-    pub csrf_token: String,
+}
+
+/// Input untuk memperbarui data {{name}}.
+#[derive(Debug, Deserialize, Serialize, Validate, Clone)]
+pub struct Update{{name}}Request {
+    {{fields}}
 }

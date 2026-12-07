@@ -4,6 +4,25 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-07
+
+### ✨ Phase 5: Ergonomi Controller, Service, Request, Generator & Dokumentasi
+- **`OptionExt::or_404` (`src/core/error.rs`)**:
+  - Mengubah `Option<T>` menjadi `Result<T, AppError>` dengan pesan otomatis `"{nama} tidak ditemukan"` (HTTP 404 JSON envelope), tetap kompatibel mundur jika pesan sudah mengandung `"tidak ditemukan"`.
+- **`Request::user_or_fail` & `AuthUser::id` (`src/core/request.rs`, `src/core/auth/mod.rs`)**:
+  - Menambahkan `req.user_or_fail()` pada `Request` dan `ApiRequest` (HTTP 401 `AppError::Unauthorized` bila belum login) serta `AuthUser::id(&self) -> i64`.
+- **`Model::create(pool, data)` (`pakem-derive` `1.2.0`) & Prelude (`src/lib.rs`)**:
+  - Macro `#[derive(PakemModel)]` kini menghasilkan `Model::create(pool, data)` yang menyimpan record dan langsung mengembalikan `Self` dengan primary key terisi.
+  - `pakem::prelude::*` mengekspor `async_trait` dan `sqlx` agar model cukup memakai `use pakem::prelude::*;`.
+- **`render()` & `go()` Tanpa Argumen (`src/core/view.rs`, `src/core/response.rs`, `src/core/request.rs`)**:
+  - Menambahkan `BoundViewBuilder::render(self) -> PakemResult` dan `BoundRedirect::go(self) -> PakemResult` yang menyimpan salinan `Session`, `AppState`, `CsrfToken`, dan `Locale` dari `Request`.
+  - `ViewBuilder::render(req)` dan `Redirect::go(req)` lama dipertahankan dengan atribut `#[deprecated(since = "1.4.0")]`.
+- **Generator `canting make:service` & `make:crud` (`src/cli/mod.rs`, `src/cli/stubs/`)**:
+  - Memperbarui stub `service.stub`, `crud_service.stub`, `crud_request.stub` (`Create<Model>Request` + `Update<Model>Request`), `crud_controller.stub`, `crud_api_controller.stub`, `model.stub`, dan `auth_controller.stub` ke standar `PakemResult` & ergonomi Phase 5.
+  - Menambahkan `tests/generator_test.rs` untuk memverifikasi `cargo check` pada proyek hasil generate.
+- **Dokumentasi (`docs/documentations/`)**:
+  - Memperbarui [03_controller_dan_request.md](docs/documentations/03_controller_dan_request.md) dan membersihkan pola `impl IntoResponse`, `.unwrap()`, `.expect()`, serta `.unwrap_or_default()` di modul dokumentasi terkait.
+
 ## [1.3.1] - 2026-12-04
 
 ### ⚡ Tuning Performa Full-Stack Default Middleware & Benchmark Update

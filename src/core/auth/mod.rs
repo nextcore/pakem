@@ -83,6 +83,11 @@ impl AuthUser {
         }
     }
 
+    /// Ambil ID numerik pengguna dari claim `sub`.
+    pub fn id(&self) -> i64 {
+        self.sub.parse::<i64>().unwrap_or(0)
+    }
+
     /// Ambil nama tampilan pengguna. Jika nama kosong, gunakan bagian awal email.
     pub fn display_name(&self) -> &str {
         if !self.name.is_empty() {

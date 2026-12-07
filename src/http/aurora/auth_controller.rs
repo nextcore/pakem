@@ -5,7 +5,6 @@ use crate::core::auth::{Auth, AuthUser};
 use crate::core::request::Request;
 use crate::core::security::BruteForceGuard;
 use crate::core::validation::ValidatedForm;
-use crate::core::view::View;
 
 pub struct AuroraAuthController;
 
@@ -47,9 +46,9 @@ impl AuroraAuthController {
             return res;
         }
 
-        View::make("aurora.auth.login")
+        req.view("aurora.auth.login")
             .with("title", "Masuk — Pakem Aurora")
-            .render(&req)
+            .render()
             .await
             .into_response()
     }
@@ -65,7 +64,7 @@ impl AuroraAuthController {
 
         // 1. Cek proteksi Brute-Force
         if let Err(e) = BruteForceGuard::check(&brute_key).await {
-            return req.back().with_error(e.to_string()).go(&req).await;
+            return req.back().with_error(e.to_string()).go().await.into_response();
         }
 
         // 2. Verifikasi Kredensial Pengguna via Database
@@ -104,8 +103,9 @@ impl AuroraAuthController {
                 return req
                     .redirect("/dashboard")
                     .with_success("Selamat datang kembali di Pakem Aurora!")
-                    .go(&req)
-                    .await;
+                    .go()
+                    .await
+                    .into_response();
             }
         }
 
@@ -119,7 +119,7 @@ impl AuroraAuthController {
             format!("Email atau password salah. (Percobaan {}/5)", attempts)
         };
 
-        req.back().with_error(&err_msg).go(&req).await
+        req.back().with_error(&err_msg).go().await.into_response()
     }
 
     /// GET /register — Menampilkan halaman registrasi Aurora
@@ -128,9 +128,9 @@ impl AuroraAuthController {
             return res;
         }
 
-        View::make("aurora.auth.register")
+        req.view("aurora.auth.register")
             .with("title", "Daftar Akun — Pakem Aurora")
-            .render(&req)
+            .render()
             .await
             .into_response()
     }
@@ -143,8 +143,9 @@ impl AuroraAuthController {
             return req
                 .back()
                 .with_error("Konfirmasi password tidak cocok.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         // Cek apakah email sudah terdaftar
@@ -159,8 +160,9 @@ impl AuroraAuthController {
             return req
                 .back()
                 .with_error("Email sudah terdaftar. Silakan gunakan email lain.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         let hashed = Auth::make_hash(&f.password);
@@ -189,14 +191,16 @@ impl AuroraAuthController {
             return req
                 .redirect("/dashboard")
                 .with_success("Akun berhasil dibuat! Selamat datang di Pakem Aurora.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         req.back()
             .with_error("Terjadi kesalahan saat menyimpan data akun.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 
     /// POST /logout — Mengakhiri sesi pengguna
@@ -206,7 +210,8 @@ impl AuroraAuthController {
 
         req.redirect("/login")
             .with_success("Anda telah berhasil keluar.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 }

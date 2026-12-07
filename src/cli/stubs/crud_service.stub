@@ -1,0 +1,56 @@
+use std::sync::Arc;
+use pakem::database::connection::DatabasePool;
+use pakem::database::orm::LengthAwarePaginator;
+use pakem::prelude::*;
+use crate::app::models::{{snake_name}}::{{name}};
+use crate::app::requests::{{snake_name}}_request::{Create{{name}}Request, Update{{name}}Request};
+
+/// Service {{name}}Service — logika bisnis untuk {{name}}.
+pub struct {{name}}Service {
+    db: Arc<DatabasePool>,
+}
+
+impl {{name}}Service {
+    pub fn new(db: Arc<DatabasePool>) -> Self {
+        Self { db }
+    }
+
+    /// Ambil daftar {{name}} dengan paginasi.
+    pub async fn daftar(&self, page: usize, per_page: usize) -> PakemResult<LengthAwarePaginator<{{name}}>> {
+        Ok({{name}}::paginate(&self.db, page, per_page).await?)
+    }
+
+    /// Ambil seluruh {{name}}.
+    pub async fn semua(&self) -> PakemResult<Vec<{{name}}>> {
+        Ok({{name}}::all(&self.db).await?)
+    }
+
+    /// Cari satu {{name}} berdasarkan ID, kembalikan 404 bila tidak ditemukan.
+    pub async fn cari(&self, id: i64) -> PakemResult<{{name}}> {
+        {{name}}::find(&self.db, id).await?.or_404("{{name}}")
+    }
+
+    /// Buat dan simpan {{name}} baru ke database.
+    pub async fn buat(&self, data: Create{{name}}Request) -> PakemResult<{{name}}> {
+        let item = {{name}} {
+            {{create_fields}}
+            ..Default::default()
+        };
+        Ok({{name}}::create(&self.db, item).await?)
+    }
+
+    /// Perbarui data {{name}} yang sudah ada.
+    pub async fn perbarui(&self, id: i64, data: Update{{name}}Request) -> PakemResult<{{name}}> {
+        let mut item = self.cari(id).await?;
+        {{update_fields}}
+        item.save(&self.db).await?;
+        Ok(item)
+    }
+
+    /// Hapus {{name}} berdasarkan ID.
+    pub async fn hapus(&self, id: i64) -> PakemResult<()> {
+        self.cari(id).await?;
+        {{name}}::destroy(&self.db, id).await?;
+        Ok(())
+    }
+}

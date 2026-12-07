@@ -191,17 +191,40 @@ fn composer_matches(pattern: &str, template: &str) -> bool {
     false
 }
 
+fn create_shared_context() -> BladeContext {
+    let mut context = BladeContext::new();
+    if let Ok(shared) = SHARED_VIEW_DATA.read() {
+        for (k, v) in shared.iter() {
+            context.insert(k, v);
+        }
+    }
+    context
+}
+
+fn apply_composers(
+    template: &str,
+    req: &crate::core::request::Request,
+    context: &mut BladeContext,
+) {
+    let matching_composers: Vec<ViewComposerCallback> = VIEW_COMPOSERS
+        .read()
+        .map(|list| {
+            list.iter()
+                .filter(|(pat, _)| composer_matches(pat, template))
+                .map(|(_, cb)| Arc::clone(cb))
+                .collect()
+        })
+        .unwrap_or_default();
+    for cb in matching_composers {
+        cb(req, context);
+    }
+}
+
 impl ViewBuilder {
     pub fn new(template: &str) -> Self {
-        let mut context = BladeContext::new();
-        if let Ok(shared) = SHARED_VIEW_DATA.read() {
-            for (k, v) in shared.iter() {
-                context.insert(k, v);
-            }
-        }
         Self {
             template: template.to_string(),
-            context,
+            context: create_shared_context(),
         }
     }
 
@@ -226,21 +249,13 @@ impl ViewBuilder {
     /// Mengeksekusi render dan mengembalikan ViewResponse.
     /// Mendukung pemanggilan bersih tanpa ampersand: `.render(req).await` maupun `.render(&req).await`.
     /// Sekarang mendukung Injeksi CSRF otomatis.
+    #[deprecated(
+        since = "1.4.0",
+        note = "Gunakan `req.view(\"nama.view\").render().await` tanpa argumen"
+    )]
     pub async fn render<R: std::borrow::Borrow<crate::core::request::Request>>(mut self, req: R) -> ViewResponse {
         let req = req.borrow();
-        // Terapkan View::composer yang cocok dengan nama template
-        let matching_composers: Vec<ViewComposerCallback> = VIEW_COMPOSERS
-            .read()
-            .map(|list| {
-                list.iter()
-                    .filter(|(pat, _)| composer_matches(pat, &self.template))
-                    .map(|(_, cb)| Arc::clone(cb))
-                    .collect()
-            })
-            .unwrap_or_default();
-        for cb in matching_composers {
-            cb(req, &mut self.context);
-        }
+        apply_composers(&self.template, req, &mut self.context);
 
         // Auto-inject CSRF Token jika tersedia
         if let Ok(token) = req.token.authenticity_token() {
@@ -262,6 +277,72 @@ impl ViewBuilder {
             html,
             token: Some(req.token.clone()),
         }
+    }
+}
+
+/// ViewBuilder yang sudah terikat dengan konteks `Request` sehingga `.render().await`
+/// tidak lagi membutuhkan parameter `req`.
+pub struct BoundViewBuilder {
+    template: String,
+    context: BladeContext,
+    session: tower_sessions::Session,
+    state: crate::core::application::AppState,
+    token: axum_csrf::CsrfToken,
+    locale: Option<String>,
+}
+
+impl BoundViewBuilder {
+    pub fn from_request(template: &str, req: &crate::core::request::Request) -> Self {
+        let mut context = create_shared_context();
+        apply_composers(template, req, &mut context);
+        let locale = req
+            .extensions
+            .get::<crate::core::i18n::Locale>()
+            .map(|l| l.0.clone());
+        Self {
+            template: template.to_string(),
+            context,
+            session: req.session.clone(),
+            state: req.state.clone(),
+            token: req.token.clone(),
+            locale,
+        }
+    }
+
+    /// Menambahkan data ke dalam context template
+    pub fn with<T: serde::Serialize>(mut self, key: &str, value: T) -> Self {
+        self.context.insert(key, value);
+        self
+    }
+
+    /// Mengaktifkan proteksi anti-inspect, anti-devtools, dan anti-copas di browser
+    pub fn shield(mut self) -> Self {
+        self.context.insert("__production_shield", true);
+        self
+    }
+
+    /// Mengaktifkan minifikasi output HTML (memadatkan whitespace dan merapikan halaman)
+    pub fn minify(mut self) -> Self {
+        self.context.insert("__minify_html", true);
+        self
+    }
+
+    /// Merender template Blade beserta session flash, validation errors, old input, dan token CSRF.
+    pub async fn render(mut self) -> crate::prelude::PakemResult {
+        use axum::response::IntoResponse;
+        if let Ok(token) = self.token.authenticity_token() {
+            self.context.insert("csrf_token", &token);
+        }
+        let html = self
+            .state
+            .view
+            .render_with_session(&self.template, self.context, &self.session, self.locale)
+            .await;
+        Ok(ViewResponse {
+            html,
+            token: Some(self.token),
+        }
+        .into_response())
     }
 }
 

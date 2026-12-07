@@ -1,95 +1,68 @@
-use axum::response::IntoResponse;
-use serde_json::json;
-use pakem::core::request::Request;
-use crate::app::models::{{snake_name}}::{{name}};
+use pakem::prelude::*;
+use crate::app::requests::{{snake_name}}_request::{Create{{name}}Request, Update{{name}}Request};
 use crate::app::services::{{snake_name}}_service::{{name}}Service;
-use crate::app::requests::{{snake_name}}_request::{{name}}Request;
-use pakem::core::validation::ValidatedForm;
 
+/// Controller halaman web untuk {{name}}.
 pub struct {{name}}Controller;
 
 impl {{name}}Controller {
-    /// GET /{{snake_name}}s — Daftar data
-    pub async fn index(req: Request) -> impl IntoResponse {
-        let service = {{name}}Service::new(req.db_arc());
-        let items = service.all().await.unwrap_or_default();
-
+    /// GET /{{table_name}} — Daftar data
+    pub async fn index(req: Request) -> PakemResult {
+        let items = {{name}}Service::new(req.db_arc()).semua().await?;
         req.view("{{snake_name}}.index")
-            .with("items", &items)
-            .render(&req)
+            .with("items", items)
+            .render()
             .await
     }
 
-    /// GET /{{snake_name}}s/create — Form tambah
-    pub async fn create(req: Request) -> impl IntoResponse {
-        req.view("{{snake_name}}.create")
-            .with("csrf_token", req.token.authenticity_token().unwrap())
-            .render(&req)
-            .await
+    /// GET /{{table_name}}/create — Form tambah data
+    pub async fn create(req: Request) -> PakemResult {
+        req.view("{{snake_name}}.create").render().await
     }
 
-    /// POST /{{snake_name}}s — Simpan data baru
+    /// POST /{{table_name}} — Simpan data baru
     pub async fn store(
         req: Request,
-        ValidatedForm(form): ValidatedForm<{{name}}Request>,
-    ) -> impl IntoResponse {
-        if req.token.verify(&form.csrf_token).is_err() {
-            return req.redirect("/{{snake_name}}s/create").with_error("Invalid CSRF Token").go(&req).await
-        }
-
-        let mut item = {{name}}::new();
-        {{store_logic}}
-
-        let service = {{name}}Service::new(req.db_arc());
-        match service.create_model(item).await {
-            Ok(_) => req.redirect("/{{snake_name}}s").with_success("Data {{name}} berhasil disimpan!").go(&req).await,
-            Err(e) => req.redirect("/{{snake_name}}s/create")
-                .with_input(json!({ {{input_map}} }))
-                .with_error(&format!("Gagal menyimpan data: {}", e))
-                .go(&req).await
-        }
-    }
-
-    /// GET /{{snake_name}}s/:id/edit — Form edit
-    pub async fn edit(req: Request, axum::extract::Path(id): axum::extract::Path<i64>) -> impl IntoResponse {
-        let service = {{name}}Service::new(req.db_arc());
-        let item = service.find(id).await.expect("Data tidak ditemukan");
-
-        req.view("{{snake_name}}.edit")
-            .with("item", &item)
-            .with("csrf_token", req.token.authenticity_token().unwrap())
-            .render(&req)
+        ValidatedForm(form): ValidatedForm<Create{{name}}Request>,
+    ) -> PakemResult {
+        {{name}}Service::new(req.db_arc()).buat(form).await?;
+        req.redirect("/{{table_name}}")
+            .with_success("Data {{name}} berhasil disimpan!")
+            .go()
             .await
     }
 
-    /// POST /{{snake_name}}s/:id — Update data
-    pub async fn update(
-        req: Request,
-        axum::extract::Path(id): axum::extract::Path<i64>,
-        ValidatedForm(form): ValidatedForm<{{name}}Request>,
-    ) -> impl IntoResponse {
-        if req.token.verify(&form.csrf_token).is_err() {
-            return req.redirect(&format!("/{{snake_name}}s/{}/edit", id)).with_error("Invalid CSRF Token").go(&req).await
-        }
-
-        let mut item = {{name}}::new();
-        {{update_logic}}
-
-        let service = {{name}}Service::new(req.db_arc());
-        match service.update_model(id, item).await {
-            Ok(_) => req.redirect("/{{snake_name}}s").with_success("Data {{name}} berhasil diupdate!").go(&req).await,
-            Err(e) => req.redirect(&format!("/{{snake_name}}s/{}/edit", id))
-                .with_input(json!({ {{input_map}} }))
-                .with_error(&format!("Gagal update data: {}", e))
-                .go(&req).await
-        }
+    /// GET /{{table_name}}/:id/edit — Form edit data
+    pub async fn edit(req: Request) -> PakemResult {
+        let item = {{name}}Service::new(req.db_arc())
+            .cari(req.id_or_fail()?)
+            .await?;
+        req.view("{{snake_name}}.edit")
+            .with("item", item)
+            .render()
+            .await
     }
 
-    /// GET /{{snake_name}}s/:id/delete — Hapus data
-    pub async fn delete(req: Request, axum::extract::Path(id): axum::extract::Path<i64>) -> impl IntoResponse {
-        let service = {{name}}Service::new(req.db_arc());
-        let _ = service.delete(id).await;
+    /// PUT /{{table_name}}/:id — Perbarui data
+    pub async fn update(
+        req: Request,
+        ValidatedForm(form): ValidatedForm<Update{{name}}Request>,
+    ) -> PakemResult {
+        let id = req.id_or_fail()?;
+        {{name}}Service::new(req.db_arc()).perbarui(id, form).await?;
+        req.redirect("/{{table_name}}")
+            .with_success("Data {{name}} berhasil diperbarui!")
+            .go()
+            .await
+    }
 
-        req.redirect("/{{snake_name}}s").with_success("Data {{name}} berhasil dihapus!").go(&req).await
+    /// DELETE /{{table_name}}/:id — Hapus data
+    pub async fn destroy(req: Request) -> PakemResult {
+        let id = req.id_or_fail()?;
+        {{name}}Service::new(req.db_arc()).hapus(id).await?;
+        req.redirect("/{{table_name}}")
+            .with_success("Data {{name}} berhasil dihapus!")
+            .go()
+            .await
     }
 }

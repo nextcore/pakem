@@ -406,3 +406,52 @@ async fn test_eloquent_relationships() {
     assert_eq!(users_without_posts[0].name, "Zul");
 }
 
+#[tokio::test]
+async fn test_model_create_returns_populated_id_and_matches_find() {
+    let pool = DatabasePool::connect("sqlite:file:memdb_model_create?mode=memory&cache=shared")
+        .await
+        .unwrap();
+
+    sqlx::query(
+        r#"CREATE TABLE contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            address TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            deleted_at TEXT
+        )"#,
+    )
+    .execute(&pool.pool)
+    .await
+    .unwrap();
+
+    let created = Contact::create(
+        &pool,
+        Contact {
+            name: "Siti Aminah".to_string(),
+            email: "siti@pakem.dev".to_string(),
+            phone: "08199887766".to_string(),
+            address: Some("Pekalongan".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    assert!(created.id > 0);
+    assert_eq!(created.name, "Siti Aminah");
+    assert_eq!(created.email, "siti@pakem.dev");
+    assert_eq!(created.phone, "08199887766");
+    assert_eq!(created.address.as_deref(), Some("Pekalongan"));
+
+    let fetched = Contact::find(&pool, created.id).await.unwrap().unwrap();
+    assert_eq!(fetched.id, created.id);
+    assert_eq!(fetched.name, created.name);
+    assert_eq!(fetched.email, created.email);
+    assert_eq!(fetched.phone, created.phone);
+    assert_eq!(fetched.address, created.address);
+}
+

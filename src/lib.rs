@@ -79,6 +79,8 @@ pub mod prelude {
     pub use crate::core::tinker::{Tinker, TinkerEvaluator, TinkerResult, TinkerFormatter};
     pub use crate::core::hardware::{EscPosBuilder, BarcodeScanEvent, FingerprintTemplate, CameraConfig, DeviceMessage, DeviceResponse, device_bridge_script};
     pub use crate::core::ai::Ai;
+    pub use async_trait;
+    pub use sqlx;
 }
 
 pub use pakem_derive::{pakem_form, PakemModel};

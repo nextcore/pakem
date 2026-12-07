@@ -55,7 +55,7 @@ impl Observer<Article> for ArticleObserver {
         Audit::record(pool)
             .on(Article::TABLE, model.id)
             .action("CREATE")
-            .new_values(serde_json::to_value(model).unwrap_or_default())
+            .new_values(serde_json::to_value(model).unwrap_or(serde_json::Value::Null))
             .save()
             .await?;
         Ok(())
@@ -134,7 +134,7 @@ impl Seeder for UserSeeder {
             .update_or_create([
                 ("name", "Super Admin"),
                 ("email", "admin@pakem.my.id"),
-                ("password", &AutoHash::bcrypt("secret123", 10).unwrap()),
+                ("password", &AutoHash::bcrypt("secret123", 10).map_err(|e| sqlx::Error::Protocol(e.to_string()))?),
             ])
             .await?;
 

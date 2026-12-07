@@ -1,0 +1,53 @@
+use pakem::prelude::*;
+use crate::app::requests::{{snake_name}}_request::{Create{{name}}Request, Update{{name}}Request};
+use crate::app::services::{{snake_name}}_service::{{name}}Service;
+
+/// Controller REST API (JSON) untuk {{name}}.
+pub struct Api{{name}}Controller;
+
+impl Api{{name}}Controller {
+    /// GET /api/{{table_name}} — Daftar data dengan paginasi
+    pub async fn index(req: Request) -> PakemResult {
+        let (page, per_page) = req.pagination();
+        let data = {{name}}Service::new(req.db_arc())
+            .daftar(page, per_page)
+            .await?;
+        req.paginate(data)
+    }
+
+    /// GET /api/{{table_name}}/:id — Detail satu data
+    pub async fn show(req: Request) -> PakemResult {
+        let item = {{name}}Service::new(req.db_arc())
+            .cari(req.id_or_fail()?)
+            .await?;
+        req.ok(item)
+    }
+
+    /// POST /api/{{table_name}} — Buat data baru
+    pub async fn store(
+        req: Request,
+        ValidatedJson(form): ValidatedJson<Create{{name}}Request>,
+    ) -> PakemResult {
+        let item = {{name}}Service::new(req.db_arc()).buat(form).await?;
+        req.created_with(item, "Data {{name}} berhasil dibuat")
+    }
+
+    /// PUT /api/{{table_name}}/:id — Perbarui data
+    pub async fn update(
+        req: Request,
+        ValidatedJson(form): ValidatedJson<Update{{name}}Request>,
+    ) -> PakemResult {
+        let id = req.id_or_fail()?;
+        let item = {{name}}Service::new(req.db_arc())
+            .perbarui(id, form)
+            .await?;
+        req.success(item, "Data {{name}} berhasil diperbarui")
+    }
+
+    /// DELETE /api/{{table_name}}/:id — Hapus data
+    pub async fn destroy(req: Request) -> PakemResult {
+        let id = req.id_or_fail()?;
+        {{name}}Service::new(req.db_arc()).hapus(id).await?;
+        req.no_content()
+    }
+}

@@ -277,9 +277,65 @@ pub async fn handle_new(name: &str, db: &str) {
     println!("   cargo run\n");
 }
 
+fn register_module(dir: &str, mod_name: &str, app_submod: &str) {
+    let _ = fs::create_dir_all(dir);
+    let mod_file = format!("{}/mod.rs", dir);
+    if !Path::new(&mod_file).exists() {
+        let _ = fs::write(&mod_file, "");
+    }
+    if let Ok(content) = fs::read_to_string(&mod_file) {
+        let mod_line = format!("pub mod {};", mod_name);
+        if !content.contains(&mod_line) {
+            if let Ok(mut f) = fs::OpenOptions::new().append(true).open(&mod_file) {
+                use std::io::Write;
+                let _ = writeln!(f, "pub mod {};", mod_name);
+            }
+        }
+    }
+    let app_mod_file = "src/app/mod.rs";
+    if Path::new(app_mod_file).exists() {
+        if let Ok(content) = fs::read_to_string(app_mod_file) {
+            let submod_line = format!("pub mod {};", app_submod);
+            if !content.contains(&submod_line) {
+                if let Ok(mut f) = fs::OpenOptions::new().append(true).open(app_mod_file) {
+                    use std::io::Write;
+                    let _ = writeln!(f, "pub mod {};", app_submod);
+                }
+            }
+        }
+    }
+}
+
+fn build_validate_attrs(field: &Field) -> String {
+    if field.rust_type() != "String" || field.rules.is_empty() {
+        return String::new();
+    }
+    let mut attrs = String::new();
+    for rule in field.rules.split('|').map(str::trim).filter(|r| !r.is_empty()) {
+        if rule == "required" {
+            attrs.push_str("#[validate(length(min = 1, message = \"Field ini wajib diisi\"))]\n    ");
+        } else if rule == "email" {
+            attrs.push_str("#[validate(email(message = \"Format email tidak valid\"))]\n    ");
+        } else if let Some(n) = rule.strip_prefix("min:") {
+            attrs.push_str(&format!(
+                "#[validate(length(min = {}, message = \"Minimal {} karakter\"))]\n    ",
+                n, n
+            ));
+        } else if let Some(n) = rule.strip_prefix("max:") {
+            attrs.push_str(&format!(
+                "#[validate(length(max = {}, message = \"Maksimal {} karakter\"))]\n    ",
+                n, n
+            ));
+        }
+    }
+    attrs
+}
+
 pub async fn handle_make_service(name: &str) {
     let file_name = camel_to_snake(name);
-    let path_str = format!("src/app/services/{}.rs", file_name);
+    let mod_dir = "src/app/services";
+    let _ = fs::create_dir_all(mod_dir);
+    let path_str = format!("{}/{}.rs", mod_dir, file_name);
     let path = Path::new(&path_str);
 
     if path.exists() {
@@ -287,45 +343,15 @@ pub async fn handle_make_service(name: &str) {
         return;
     }
 
-    // Ekstrak nama model dari nama service (misal: UserService -> User)
-    let model_camel = name.replace("Service", "");
-    let model_snake = camel_to_snake(&model_camel);
-    let table_name = format!("{}s", model_snake);
-
     let stub = include_str!("stubs/service.stub");
-    let content = stub
-        .replace("{{name}}", &model_camel)
-        .replace("{{snake_name}}", &model_snake)
-        .replace("{{table_name}}", &table_name);
+    let content = stub.replace("{{service_name}}", name);
 
     if let Err(e) = fs::write(path, content) {
         println!("❌ Gagal membuat service: {}", e);
     } else {
         println!("✅ Service berhasil dibuat: {}", path_str);
-        let mod_dir = "src/app/services";
-        let _ = fs::create_dir_all(mod_dir);
-        let mod_file = "src/app/services/mod.rs";
-        if !Path::new(mod_file).exists() {
-            let _ = fs::write(mod_file, "");
-        }
-        if let Ok(content) = fs::read_to_string(mod_file) {
-            let mod_line = format!("pub mod {};", file_name);
-            if !content.contains(&mod_line) {
-                let mut f = fs::OpenOptions::new().append(true).open(mod_file).unwrap();
-                use std::io::Write;
-                let _ = writeln!(f, "pub mod {};", file_name);
-                println!("✅ Service auto-registered in services/mod.rs");
-            }
-        }
-        // Register in app/mod.rs
-        let app_mod_file = "src/app/mod.rs";
-        if let Ok(content) = fs::read_to_string(app_mod_file) {
-            if !content.contains("pub mod services;") {
-                let mut f = fs::OpenOptions::new().append(true).open(app_mod_file).unwrap();
-                use std::io::Write;
-                let _ = writeln!(f, "pub mod services;");
-            }
-        }
+        register_module(mod_dir, &file_name, "services");
+        println!("✅ Service auto-registered in services/mod.rs");
     }
 }
 
@@ -333,13 +359,29 @@ pub async fn handle_make_crud(name: &str, field_args: Vec<String>) {
     let snake_name = camel_to_snake(name);
     let table_name = format!("{}s", snake_name);
 
-    // Parse fields
-    let fields = parse_fields(field_args);
+    // Parse fields; jika kosong, gunakan field default agar langsung siap kompilasi
+    let fields = if field_args.is_empty() {
+        vec![
+            Field {
+                name: "title".to_string(),
+                field_type: "string".to_string(),
+                rules: "min:3".to_string(),
+            },
+            Field {
+                name: "content".to_string(),
+                field_type: "text".to_string(),
+                rules: "min:10".to_string(),
+            },
+        ]
+    } else {
+        parse_fields(field_args)
+    };
 
     // 1. Generate Model
     handle_make_model_with_fields(name, &fields).await;
 
     // 2. Generate Migration
+    let _ = fs::create_dir_all("database/migrations");
     let migration_name = format!("create_{}_table", table_name);
     handle_make_migration_with_fields(&migration_name, &table_name, &fields).await;
 
@@ -347,9 +389,10 @@ pub async fn handle_make_crud(name: &str, field_args: Vec<String>) {
     let service_name = format!("{}Service", name);
     handle_make_service_with_fields(&service_name, &fields).await;
 
-    // 4. Generate Request
+    // 4. Generate Request DTO (Create + Update)
     let request_name = format!("{}Request", name);
     let req_file_name = camel_to_snake(&request_name);
+    let _ = fs::create_dir_all("src/app/requests");
     let req_path_str = format!("src/app/requests/{}.rs", req_file_name);
     let req_path = Path::new(&req_path_str);
     if !req_path.exists() {
@@ -357,14 +400,10 @@ pub async fn handle_make_crud(name: &str, field_args: Vec<String>) {
 
         let mut field_code = String::new();
         for field in &fields {
-            let rules = if field.rules.is_empty() {
-                ""
-            } else {
-                &format!("#[rule(\"{}\")]\n    ", field.rules)
-            };
+            let validate_attrs = build_validate_attrs(field);
             field_code.push_str(&format!(
                 "{}pub {}: {},\n    ",
-                rules,
+                validate_attrs,
                 field.name,
                 field.rust_type()
             ));
@@ -372,70 +411,48 @@ pub async fn handle_make_crud(name: &str, field_args: Vec<String>) {
 
         let content = stub
             .replace("{{name}}", name)
-            .replace("{{fields}}", &field_code);
+            .replace("{{fields}}", field_code.trim_end());
         let _ = fs::write(req_path, content);
         println!("✅ CRUD Request berhasil dibuat: {}", req_path_str);
-
-        let mod_dir = "src/app/requests";
-        let _ = fs::create_dir_all(mod_dir);
-        let mod_file = "src/app/requests/mod.rs";
-        if !Path::new(mod_file).exists() {
-            let _ = fs::write(mod_file, "");
-        }
-        if let Ok(content) = fs::read_to_string(mod_file) {
-            let mod_line = format!("pub mod {};", req_file_name);
-            if !content.contains(&mod_line) {
-                let mut f = fs::OpenOptions::new().append(true).open(mod_file).unwrap();
-                use std::io::Write;
-                let _ = writeln!(f, "pub mod {};", req_file_name);
-            }
-        }
-        // Register in app/mod.rs
-        let app_mod_file = "src/app/mod.rs";
-        if let Ok(content) = fs::read_to_string(app_mod_file) {
-            if !content.contains("pub mod requests;") {
-                let mut f = fs::OpenOptions::new().append(true).open(app_mod_file).unwrap();
-                use std::io::Write;
-                let _ = writeln!(f, "pub mod requests;");
-            }
-        }
+        register_module("src/app/requests", &req_file_name, "requests");
     }
 
-    // 5. Generate Controller (using specialized CRUD stub)
-    let controller_path_str = format!("src/app/controllers/{}_controller.rs", snake_name);
+    // 5. Generate Web & API Controllers
+    let _ = fs::create_dir_all("src/app/controllers");
+    let controller_mod_name = format!("{}_controller", snake_name);
+    let controller_path_str = format!("src/app/controllers/{}.rs", controller_mod_name);
     let controller_path = Path::new(&controller_path_str);
     if !controller_path.exists() {
         let stub = include_str!("stubs/crud_controller.stub");
-
-        let mut store_logic = String::new();
-        let mut update_logic = String::new();
-        let mut input_map = String::new();
-
-        for field in &fields {
-            store_logic.push_str(&format!(
-                "item.{} = form.{}.clone();\n        ",
-                field.name, field.name
-            ));
-            update_logic.push_str(&format!(
-                "item.{} = form.{}.clone();\n        ",
-                field.name, field.name
-            ));
-            input_map.push_str(&format!("\"{}\": form.{}, ", field.name, field.name));
-        }
-
         let content = stub
             .replace("{{name}}", name)
             .replace("{{snake_name}}", &snake_name)
-            .replace("{{table_name}}", &table_name)
-            .replace("{{store_logic}}", &store_logic)
-            .replace("{{update_logic}}", &update_logic)
-            .replace("{{input_map}}", &input_map);
+            .replace("{{table_name}}", &table_name);
 
         let _ = fs::write(controller_path, content);
         println!(
-            "✅ CRUD Controller berhasil dibuat: {}",
+            "✅ CRUD Web Controller berhasil dibuat: {}",
             controller_path_str
         );
+        register_module("src/app/controllers", &controller_mod_name, "controllers");
+    }
+
+    let api_controller_mod_name = format!("api_{}_controller", snake_name);
+    let api_controller_path_str = format!("src/app/controllers/{}.rs", api_controller_mod_name);
+    let api_controller_path = Path::new(&api_controller_path_str);
+    if !api_controller_path.exists() {
+        let stub = include_str!("stubs/crud_api_controller.stub");
+        let content = stub
+            .replace("{{name}}", name)
+            .replace("{{snake_name}}", &snake_name)
+            .replace("{{table_name}}", &table_name);
+
+        let _ = fs::write(api_controller_path, content);
+        println!(
+            "✅ CRUD API Controller berhasil dibuat: {}",
+            api_controller_path_str
+        );
+        register_module("src/app/controllers", &api_controller_mod_name, "controllers");
     }
 
     // 6. Generate Views
@@ -1255,19 +1272,12 @@ async fn handle_make_model_with_fields(name: &str, fields: &[Field]) {
         .replace("{{sql_update}}", sql_update.trim_end_matches(", "))
         .replace("{{bind_fields}}", &bind_fields);
 
+    let _ = fs::create_dir_all("src/app/models");
     if let Err(e) = fs::write(path, content) {
         println!("❌ Gagal membuat model: {}", e);
     } else {
         println!("✅ Model berhasil dibuat: {}", path_str);
-        let mod_file = "src/app/models/mod.rs";
-        if let Ok(content) = fs::read_to_string(mod_file) {
-            let mod_line = format!("pub mod {};", file_name);
-            if !content.contains(&mod_line) {
-                let mut f = fs::OpenOptions::new().append(true).open(mod_file).unwrap();
-                use std::io::Write;
-                let _ = writeln!(f, "pub mod {};", file_name);
-            }
-        }
+        register_module("src/app/models", &file_name, "models");
     }
 }
 
@@ -1293,9 +1303,11 @@ async fn handle_make_migration_with_fields(name: &str, table_name: &str, fields:
     }
 }
 
-async fn handle_make_service_with_fields(name: &str, _fields: &[Field]) {
+async fn handle_make_service_with_fields(name: &str, fields: &[Field]) {
     let file_name = camel_to_snake(name);
-    let path_str = format!("src/app/services/{}.rs", file_name);
+    let mod_dir = "src/app/services";
+    let _ = fs::create_dir_all(mod_dir);
+    let path_str = format!("{}/{}.rs", mod_dir, file_name);
     let path = Path::new(&path_str);
 
     if path.exists() {
@@ -1305,42 +1317,26 @@ async fn handle_make_service_with_fields(name: &str, _fields: &[Field]) {
 
     let model_camel = name.replace("Service", "");
     let model_snake = camel_to_snake(&model_camel);
-    let table_name = format!("{}s", model_snake);
 
-    let stub = include_str!("stubs/service.stub");
+    let mut create_fields = String::new();
+    let mut update_fields = String::new();
+    for field in fields {
+        create_fields.push_str(&format!("{}: data.{},\n            ", field.name, field.name));
+        update_fields.push_str(&format!("item.{} = data.{};\n        ", field.name, field.name));
+    }
 
+    let stub = include_str!("stubs/crud_service.stub");
     let content = stub
         .replace("{{name}}", &model_camel)
         .replace("{{snake_name}}", &model_snake)
-        .replace("{{table_name}}", &table_name);
+        .replace("{{create_fields}}", create_fields.trim_end())
+        .replace("{{update_fields}}", update_fields.trim_end());
 
     if let Err(e) = fs::write(path, content) {
         println!("❌ Gagal membuat service: {}", e);
     } else {
         println!("✅ Service berhasil dibuat: {}", path_str);
-        let mod_dir = "src/app/services";
-        let _ = fs::create_dir_all(mod_dir);
-        let mod_file = "src/app/services/mod.rs";
-        if !Path::new(mod_file).exists() {
-            let _ = fs::write(mod_file, "");
-        }
-        if let Ok(content) = fs::read_to_string(mod_file) {
-            let mod_line = format!("pub mod {};", file_name);
-            if !content.contains(&mod_line) {
-                let mut f = fs::OpenOptions::new().append(true).open(mod_file).unwrap();
-                use std::io::Write;
-                let _ = writeln!(f, "pub mod {};", file_name);
-            }
-        }
-        // Register in app/mod.rs
-        let app_mod_file = "src/app/mod.rs";
-        if let Ok(content) = fs::read_to_string(app_mod_file) {
-            if !content.contains("pub mod services;") {
-                let mut f = fs::OpenOptions::new().append(true).open(app_mod_file).unwrap();
-                use std::io::Write;
-                let _ = writeln!(f, "pub mod services;");
-            }
-        }
+        register_module(mod_dir, &file_name, "services");
     }
 }
 

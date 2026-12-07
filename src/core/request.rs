@@ -249,6 +249,10 @@ impl ApiRequest {
         self.user_id().ok_or(AppError::Unauthorized)
     }
 
+    pub fn user_or_fail(&self) -> Result<AuthUser, AppError> {
+        self.user.clone().ok_or(AppError::Unauthorized)
+    }
+
     pub fn is_authenticated(&self) -> bool {
         self.user.is_some()
     }
@@ -588,6 +592,11 @@ impl Request {
         self.user_id().ok_or(AppError::Unauthorized)
     }
 
+    /// Shortcut untuk mengambil `AuthUser` yang sedang login atau mengembalikan `AppError::Unauthorized` (401).
+    pub fn user_or_fail(&self) -> Result<AuthUser, AppError> {
+        self.user.clone().ok_or(AppError::Unauthorized)
+    }
+
     /// Shortcut untuk mengakses Queue Manager
     pub fn queue(&self) -> &crate::core::queue::QueueManager {
         &self.state.queue
@@ -598,24 +607,24 @@ impl Request {
         self.state.queue.dispatch(job_name, payload).await
     }
 
-    /// Shortcut untuk membuat instance ViewBuilder.
-    pub fn view(&self, template: &str) -> crate::core::view::ViewBuilder {
-        crate::core::view::View::make(template)
+    /// Shortcut untuk membuat instance `BoundViewBuilder` yang siap `.render().await` tanpa argumen.
+    pub fn view(&self, template: &str) -> crate::core::view::BoundViewBuilder {
+        crate::core::view::BoundViewBuilder::from_request(template, self)
     }
 
-    /// Shortcut untuk membuat instance Redirect.
-    pub fn redirect(&self, path: &str) -> crate::core::response::Redirect {
-        crate::core::response::Redirect::to(path)
+    /// Shortcut untuk membuat instance `BoundRedirect` yang siap `.go().await` tanpa argumen.
+    pub fn redirect(&self, path: &str) -> crate::core::response::BoundRedirect {
+        crate::core::response::BoundRedirect::from_request(path, self)
     }
 
-    /// Shortcut untuk redirect kembali ke halaman asal (Referer).
-    pub fn back(&self) -> crate::core::response::Redirect {
+    /// Shortcut untuk redirect kembali ke halaman asal (Referer) yang siap `.go().await` tanpa argumen.
+    pub fn back(&self) -> crate::core::response::BoundRedirect {
         let referer = self
             .headers
             .get(axum::http::header::REFERER)
             .and_then(|h| h.to_str().ok())
             .unwrap_or("/");
-        crate::core::response::Redirect::to(referer)
+        crate::core::response::BoundRedirect::from_request(referer, self)
     }
 
     /// Shortcut untuk mengambil nilai dari session.
@@ -713,7 +722,12 @@ impl Request {
     pub async fn redirect_if_authenticated(&self, path: &str) -> Option<axum::response::Response> {
         if self.is_authenticated() {
             use axum::response::IntoResponse;
-            return Some(self.redirect(path).go(self).await.into_response());
+            return Some(
+                self.redirect(path)
+                    .go()
+                    .await
+                    .unwrap_or_else(|e| e.into_response()),
+            );
         }
         None
     }
@@ -860,5 +874,160 @@ impl Request {
     /// `{ "success": true, "data": [...], "meta": { "total": ..., "current_page": ..., "last_page": ..., "per_page": ... } }`
     pub fn paginate<T: serde::Serialize>(&self, paginator: crate::database::orm::LengthAwarePaginator<T>) -> PakemResult {
         resp_paginate(paginator)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::auth::AuthUser;
+    use crate::core::testing::TestApp;
+    use axum::body::Body;
+    use axum::http::{Request as HttpRequest, StatusCode};
+    use axum::response::IntoResponse;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn test_request_user_or_fail() {
+        let app = TestApp::new().await;
+
+        // 1. Uji ApiRequest::user_or_fail (guest -> Unauthorized 401, auth -> AuthUser + id())
+        let api_guest = ApiRequest {
+            state: app.state.clone(),
+            user: None,
+            headers: axum::http::HeaderMap::new(),
+            uri: "/".parse().unwrap(),
+            params: HashMap::new(),
+        };
+        let err = api_guest.user_or_fail().unwrap_err();
+        assert!(matches!(err, AppError::Unauthorized));
+        assert_eq!(err.into_response().status(), StatusCode::UNAUTHORIZED);
+
+        let auth_user = AuthUser::with_name(7, "Budi", "budi@pakem.dev".into(), "admin".into(), vec![], 24);
+        let api_auth = ApiRequest {
+            user: Some(auth_user.clone()),
+            ..api_guest
+        };
+        let u = api_auth.user_or_fail().unwrap();
+        assert_eq!(u.id(), 7);
+        assert_eq!(u.sub, "7");
+        assert_eq!(u.email, "budi@pakem.dev");
+
+        // 2. Uji Request::user_or_fail melalui router Axum penuh (unauthenticated -> 401)
+        let session_store = crate::core::session::store::PakemSessionStore::Memory(
+            tower_sessions::MemoryStore::default(),
+        );
+        let router = crate::core::application::Application::new()
+            .with_web(crate::core::router::Router::new().get(
+                "/_test_user_or_fail",
+                |req: Request| async move {
+                    let u = req.user_or_fail()?;
+                    req.ok(serde_json::json!({ "id": u.id(), "sub": u.sub }))
+                },
+            ))
+            .build_router(app.state.clone(), session_store);
+
+        let resp = router
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/_test_user_or_fail")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn test_bound_redirect_go_and_view_render_preserve_flash_errors_old_and_csrf() {
+        let mut app = TestApp::new().await;
+
+        let mut engine = crate::core::blade::BladeEngine::new();
+        engine.templates.insert(
+            "test_flash.blade.rs".to_string(),
+            "csrf={{ csrf_token }}@foreach(flashes as f)|{{ f.kind }}={{ f.message }}@endforeach|err={{ errors.title }}|old={{ old.title }}".to_string(),
+        );
+        app.state.view = crate::core::view::ViewEngine::from_engine(
+            engine,
+            Some(app.state.lang.clone()),
+        );
+
+        let session_store = crate::core::session::store::PakemSessionStore::Memory(
+            tower_sessions::MemoryStore::default(),
+        );
+        let router = crate::core::application::Application::new()
+            .with_web(
+                crate::core::router::Router::new()
+                    .get("/_do_redirect", |req: Request| async move {
+                        let mut errors = std::collections::HashMap::new();
+                        errors.insert("title".to_string(), "Wajib diisi".to_string());
+                        req.redirect("/_show_view")
+                            .with_success("Berhasil disimpan!")
+                            .with_errors(errors)
+                            .with_input(serde_json::json!({ "title": "Judul Lama" }))
+                            .go()
+                            .await
+                    })
+                    .get("/_show_view", |req: Request| async move {
+                        req.view("test_flash").render().await
+                    }),
+            )
+            .build_router(app.state.clone(), session_store);
+
+        let redirect_resp = router
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/_do_redirect")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(redirect_resp.status(), StatusCode::SEE_OTHER);
+        assert_eq!(
+            redirect_resp
+                .headers()
+                .get(axum::http::header::LOCATION)
+                .and_then(|v| v.to_str().ok()),
+            Some("/_show_view")
+        );
+
+        let cookies: Vec<String> = redirect_resp
+            .headers()
+            .get_all(axum::http::header::SET_COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .filter_map(|s| s.split(';').next())
+            .map(|s| s.to_string())
+            .collect();
+        assert!(!cookies.is_empty());
+
+        let view_resp = router
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/_show_view")
+                    .header(axum::http::header::COOKIE, cookies.join("; "))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(view_resp.status(), StatusCode::OK);
+
+        let body_bytes = axum::body::to_bytes(view_resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(body_bytes.to_vec()).unwrap();
+
+        assert!(html.contains("|success=Berhasil disimpan!"), "html: {html}");
+        assert!(html.contains("|err=Wajib diisi"), "html: {html}");
+        assert!(html.contains("|old=Judul Lama"), "html: {html}");
+        let csrf_part = html
+            .strip_prefix("csrf=")
+            .and_then(|s| s.split('|').next())
+            .unwrap_or("");
+        assert!(!csrf_part.is_empty(), "CSRF token should be injected: {html}");
     }
 }

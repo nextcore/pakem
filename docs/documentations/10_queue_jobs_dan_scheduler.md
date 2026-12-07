@@ -47,9 +47,8 @@ Panggil method `req.state.queue.dispatch(...)` dari controller:
 
 ```rust
 use pakem::prelude::*;
-use axum::response::IntoResponse;
 
-pub async fn register_success(req: Request) -> impl IntoResponse {
+pub async fn register_success(req: Request) -> PakemResult {
     let job = SendWelcomeEmailJob {
         email: "ahmad@example.com".to_string(),
         user_name: "Ahmad".to_string(),
@@ -58,10 +57,10 @@ pub async fn register_success(req: Request) -> impl IntoResponse {
     // Masukkan ke antrean queue tanpa menunggu proses email selesai
     let _ = req.state.queue.dispatch(job).await;
 
-    View::make("auth.registered_success")
+    req.view("auth.registered_success")
         .with("title", "Registrasi Berhasil")
         .with("message", "Email sambutan sedang dikirimkan di latar belakang!")
-        .render(req)
+        .render()
         .await
 }
 ```

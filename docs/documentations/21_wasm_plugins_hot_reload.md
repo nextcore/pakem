@@ -86,7 +86,9 @@ async fn main() {
     let plugin_manager = PakemPluginManager::new();
 
     // Memuat seluruh plugin awal dari folder plugins/
-    plugin_manager.load_directory("plugins").unwrap();
+    if let Err(e) = plugin_manager.load_directory("plugins") {
+        eprintln!("Gagal memuat plugin: {}", e);
+    }
 
     // Aktifkan auto-watcher hot-reloading setiap 2 detik
     plugin_manager.start_hot_reload_watcher("plugins", Duration::from_secs(2));

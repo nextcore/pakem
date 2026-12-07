@@ -86,18 +86,17 @@ impl ProductController {
             .get()
             .await?;
 
-        Ok(View::make("products.index")
+        req.view("products.index")
             .with("title", "Katalog Batik")
             .with("products", products)
-            .render(req)
+            .render()
             .await
-            .into_response())
     }
 
     async fn web_redirect_demo(req: Request) -> impl IntoResponse {
         req.redirect("/products")
             .with_success("Produk disimpan!")
-            .go(req)
+            .go()
             .await
     }
 }

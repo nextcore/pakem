@@ -85,9 +85,9 @@ impl AuthController {
         if let Some(res) = req.redirect_if_authenticated("/contacts").await {
             return res;
         }
-        View::make("auth.login")
+        req.view("auth.login")
             .with("title", "Masuk — KontakManajer")
-            .render(req)
+            .render()
             .await
             .into_response()
     }
@@ -113,24 +113,26 @@ impl AuthController {
                 return req
                     .redirect("/contacts")
                     .with_success("Selamat datang kembali di KontakManajer!")
-                    .go(&req)
-                    .await;
+                    .go()
+                    .await
+                    .into_response();
             }
         }
 
         req.redirect("/login")
             .with_error("Email atau password salah.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 
     pub async fn show_register(req: Request) -> Response {
         if let Some(res) = req.redirect_if_authenticated("/contacts").await {
             return res;
         }
-        View::make("auth.register")
+        req.view("auth.register")
             .with("title", "Daftar Akun — KontakManajer")
-            .render(req)
+            .render()
             .await
             .into_response()
     }
@@ -141,8 +143,9 @@ impl AuthController {
             return req
                 .redirect("/register")
                 .with_error("Konfirmasi password tidak cocok.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         let email = f.email.trim().to_lowercase();
@@ -155,8 +158,9 @@ impl AuthController {
             return req
                 .redirect("/register")
                 .with_error("Email sudah terdaftar.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         let new_user = ContactUser {
@@ -171,22 +175,25 @@ impl AuthController {
             return req
                 .redirect("/login")
                 .with_success("Akun berhasil dibuat! Silakan masuk.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         req.redirect("/register")
             .with_error("Gagal membuat akun.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 
     pub async fn logout(req: Request) -> Response {
         Auth::logout(&req.session).await;
         req.redirect("/login")
             .with_info("Anda telah keluar dari sesi.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 }
 
@@ -197,7 +204,7 @@ pub struct ContactController;
 impl ContactController {
     pub async fn index(req: Request) -> impl IntoResponse {
         let Some(uid) = req.user_id() else {
-            return req.redirect("/login").go(&req).await;
+            return req.redirect("/login").go().await.into_response();
         };
 
         let search = req.query_val("q").unwrap_or_default().trim().to_string();
@@ -240,7 +247,7 @@ impl ContactController {
             })
             .collect();
 
-        View::make("contacts.index")
+        req.view("contacts.index")
             .with("title", "Daftar Kontak — KontakManajer")
             .with("contacts", contacts)
             .with("total_count", total_count)
@@ -249,7 +256,7 @@ impl ContactController {
             .with("search", search)
             .with("category", category)
             .with("only_fav", only_fav)
-            .render(req)
+            .render()
             .await
             .into_response()
     }
@@ -263,19 +270,19 @@ impl ContactController {
             ..Default::default()
         };
 
-        View::make("contacts.form")
+        req.view("contacts.form")
             .with("title", "Tambah Kontak Baru — KontakManajer")
             .with("is_edit", false)
             .with("form_action", "/contacts")
             .with("avatar_preview", "https://ui-avatars.com/api/?name=Kontak&background=4f46e5&color=fff")
             .with("contact", contact)
-            .render(req)
+            .render()
             .await
     }
 
     pub async fn store(req: Request, form: PakemMultipart) -> Response {
         let Some(uid) = req.user_id() else {
-            return req.redirect("/login").go(&req).await;
+            return req.redirect("/login").go().await.into_response();
         };
 
         let name = form.str("name");
@@ -284,14 +291,15 @@ impl ContactController {
             return req
                 .redirect("/contacts/create")
                 .with_error("Nama dan Email wajib diisi.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         let avatar = match form.store_image(&req, "avatar", "avatars", 2, Some((300, 300))).await {
             Ok(url) => url.unwrap_or_default(),
             Err(msg) => {
-                return req.redirect("/contacts/create").with_error(&msg).go(&req).await;
+                return req.redirect("/contacts/create").with_error(&msg).go().await.into_response();
             }
         };
 
@@ -317,26 +325,29 @@ impl ContactController {
             return req
                 .redirect("/contacts")
                 .with_success("Kontak baru berhasil disimpan!")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         req.redirect("/contacts/create")
             .with_error("Gagal menyimpan kontak.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 
     pub async fn edit(req: Request) -> Response {
         let Some(uid) = req.user_id() else {
-            return req.redirect("/login").go(&req).await;
+            return req.redirect("/login").go().await.into_response();
         };
         let Ok(id) = req.id_or_fail() else {
             return req
                 .redirect("/contacts")
                 .with_error("ID kontak tidak valid.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         };
 
         let found = Contact::native(req.db())
@@ -349,8 +360,9 @@ impl ContactController {
             return req
                 .redirect("/contacts")
                 .with_error("Kontak tidak ditemukan.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         };
 
         let form_action = format!("/contacts/{}", contact.id);
@@ -360,27 +372,28 @@ impl ContactController {
             contact.avatar.clone()
         };
 
-        View::make("contacts.form")
+        req.view("contacts.form")
             .with("title", format!("Edit {} — KontakManajer", contact.name))
             .with("is_edit", true)
             .with("form_action", form_action)
             .with("avatar_preview", avatar_preview)
             .with("contact", contact)
-            .render(req)
+            .render()
             .await
             .into_response()
     }
 
     pub async fn update(req: Request, form: PakemMultipart) -> Response {
         let Some(uid) = req.user_id() else {
-            return req.redirect("/login").go(&req).await;
+            return req.redirect("/login").go().await.into_response();
         };
         let Ok(id) = req.id_or_fail() else {
             return req
                 .redirect("/contacts")
                 .with_error("ID kontak tidak valid.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         };
 
         let Ok(Some(existing)) = Contact::native(req.db())
@@ -392,15 +405,16 @@ impl ContactController {
             return req
                 .redirect("/contacts")
                 .with_error("Kontak tidak ditemukan.")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         };
 
         let avatar_url = match form.store_image(&req, "avatar", "avatars", 2, Some((300, 300))).await {
             Ok(Some(new_url)) => new_url,
             Ok(None) => existing.avatar.clone(),
             Err(msg) => {
-                return req.redirect(&format!("/contacts/{}/edit", id)).with_error(&msg).go(&req).await;
+                return req.redirect(&format!("/contacts/{}/edit", id)).with_error(&msg).go().await.into_response();
             }
         };
 
@@ -433,22 +447,24 @@ impl ContactController {
             return req
                 .redirect("/contacts")
                 .with_success("Perubahan kontak berhasil disimpan!")
-                .go(&req)
-                .await;
+                .go()
+                .await
+                .into_response();
         }
 
         req.redirect(&format!("/contacts/{}/edit", id))
             .with_error("Gagal memperbarui kontak.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 
     pub async fn destroy(req: Request) -> Response {
         let Some(uid) = req.user_id() else {
-            return req.redirect("/login").go(&req).await;
+            return req.redirect("/login").go().await.into_response();
         };
         let Ok(id) = req.id_or_fail() else {
-            return req.redirect("/contacts").go(&req).await;
+            return req.redirect("/contacts").go().await.into_response();
         };
 
         let _ = pakem::sqlx::query("DELETE FROM contacts WHERE id = ? AND user_id = ?")
@@ -459,8 +475,9 @@ impl ContactController {
 
         req.redirect("/contacts")
             .with_info("Kontak telah dihapus.")
-            .go(&req)
+            .go()
             .await
+            .into_response()
     }
 }
 
@@ -586,9 +603,9 @@ async fn main() {
     let public_routes = Router::new()
         .get("/", |req: Request| async move {
             if req.is_authenticated() {
-                req.redirect("/contacts").go(&req).await
+                req.redirect("/contacts").go().await
             } else {
-                req.redirect("/login").go(&req).await
+                req.redirect("/login").go().await
             }
         })
         .get("/login", AuthController::show_login)

@@ -312,33 +312,32 @@ BLADE_MINIFY_HTML=true
 
 ---
 
-## 11. Merender View dari Controller (`View::make` & `impl IntoResponse`)
+## 11. Merender View dari Controller (`req.view(...).render()`)
 
-Untuk merender template Blade dari Controller, gunakan builder `View::make(...)` atau `req.view(...)`:
+Untuk merender template Blade dari Controller, gunakan `req.view(...)` dan kembalikan `PakemResult`:
 
 ```rust
 use pakem::prelude::*;
-use axum::response::IntoResponse;
 use crate::app::models::user::User;
 
-pub async fn show_dashboard(req: Request) -> impl IntoResponse {
-    let users = User::all(req.db()).await.unwrap_or_default();
+pub async fn show_dashboard(req: Request) -> PakemResult {
+    let users = User::all(req.db()).await?;
     let is_admin = req.user.as_ref().map(|u| u.role == "admin").unwrap_or(false);
 
-    // Sintaks bebas ampersand (&) yang bersih dan mudah diketik
-    View::make("dashboard.index")
+    // Sintaks bersih tanpa argumen tambahan
+    req.view("dashboard.index")
         .with("title", "Dashboard — Pakem")
         .with("users", users)
         .with("is_admin", is_admin)
-        .render(req)
+        .render()
         .await
 }
 ```
 
-Metode `.render(req).await` (atau `.render(&req).await`) secara otomatis:
+Metode `.render().await` secara otomatis:
 1. Menyisipkan variabel global aplikasi (CSRF token, flash messages, data user auth aktif).
 2. Mengompilasi dan mengeksekusi template Blade secara asinkron.
-3. Mengembalikan tipe response yang langsung kompatibel dengan Axum `impl IntoResponse`.
+3. Mengembalikan `PakemResult` yang mendukung operator `?` di seluruh handler.
 
 ---
 
