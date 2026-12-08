@@ -17,6 +17,10 @@ pub struct DatabaseConfig {
     pub username: String,
     /// Password database (`DB_PASSWORD`).
     pub password: String,
+    /// Opsi trust certificate untuk SQL Server (`DB_TRUST_CERT`, default: `"true"`).
+    pub trust_cert: String,
+    /// Opsi enkripsi untuk SQL Server (`DB_ENCRYPT`, misal `"DANGER_PLAINTEXT"` atau `"true"`).
+    pub encrypt: Option<String>,
     /// Maksimum koneksi pool (`DB_MAX_CONNECTIONS`, default: `10`).
     pub max_connections: u32,
     /// Minimum koneksi pool (`DB_MIN_CONNECTIONS`, default: `1`).
@@ -47,6 +51,8 @@ impl DatabaseConfig {
             database: env_str("DB_DATABASE", default_db),
             username: env_str("DB_USERNAME", ""),
             password: env_str("DB_PASSWORD", ""),
+            trust_cert: env_str("DB_TRUST_CERT", "true"),
+            encrypt: env_opt("DB_ENCRYPT"),
             max_connections: env_parse("DB_MAX_CONNECTIONS", 10),
             min_connections: env_parse("DB_MIN_CONNECTIONS", 1),
         }

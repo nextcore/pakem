@@ -430,29 +430,41 @@ ightarrow$ `IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = '...') CREATE T
 
    ```
 
-### B. Format Connection String MSSQL (Universal Smart Parser)
+### B. Format Koneksi MSSQL (`.env` Tanpa `DATABASE_URL` & Universal Smart Parser)
 
-Pakem v0.6.1 menyematkan **Smart Universal Parser** yang secara otomatis mengenali dan mengonversi format connection string apa pun yang Anda tulis di file `.env`:
+1. **Format `.env` Terpisah Tanpa `DATABASE_URL` (Direkomendasikan — Gaya Laravel)**:
+   Anda tidak perlu menulis `DATABASE_URL` panjang. Pakem otomatis merakit string JDBC dari variabel `DB_*` berikut (termasuk `DB_TRUST_CERT` dan `DB_ENCRYPT`):
+   ```env
+   DB_CONNECTION=mssql
+   DB_HOST=192.168.0.205
+   DB_PORT=49257
+   DB_DATABASE=DBSIMRS
+   DB_USERNAME=sa
+   DB_PASSWORD=rahasia
+   DB_TRUST_CERT=true
+   # Opsional: gunakan DANGER_PLAINTEXT untuk SQL Server internal/lama tanpa TLS
+   DB_ENCRYPT=DANGER_PLAINTEXT
+   ```
 
-1. **Format JDBC — IP:Port Langsung (Paling Cepat / Direkomendasikan untuk Enterprise & Rumah Sakit)**:
+2. **Format JDBC Eksplisit — IP:Port Langsung (Opsional)**:
    ```env
    DATABASE_URL="jdbc:sqlserver://192.168.10.29:1433;user=sa;password=123;database=DBSIMRS;trustServerCertificate=true"
    ```
    > [!TIP]
-   > Menentukan port secara langsung (misal `:1433`) akan membypass pencarian UDP SQL Server Browser (port 1434), membuat koneksi langsung terbuka secara instan (< 1ms).
+   > Menentukan port secara langsung (misal `:1433` atau `:49257`) akan membypass pencarian UDP SQL Server Browser (port 1434), membuat koneksi langsung terbuka secara instan (< 1ms).
 
-2. **Format JDBC — Named Instance**:
+3. **Format JDBC — Named Instance**:
    Jika SQL Server Anda menggunakan Named Instance (misal `\SQL2012`), **wajib menggunakan double-backslash (`\\`)** agar tidak ter-escape oleh parser `.env`:
    ```env
    DATABASE_URL="jdbc:sqlserver://192.168.10.29\\SQL2012;user=sa;password=123;database=DBSIMRS;trustServerCertificate=true"
    ```
 
-3. **Format URL Standard (Otomatis Dikonversi oleh Pakem)**:
+4. **Format URL Standard (Otomatis Dikonversi oleh Pakem)**:
    ```env
    DATABASE_URL="sqlserver://sa:YourPassword123@localhost:1433?database=pakem_db&trustServerCertificate=true"
    ```
 
-4. **Format ADO Connection String**:
+5. **Format ADO Connection String**:
    ```env
    DATABASE_URL="Server=192.168.10.29,1433;Database=DBSIMRS;User Id=sa;Password=123;TrustServerCertificate=true;"
    ```

@@ -4,6 +4,16 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-08
+
+### ⚙️ Dukungan `.env` SQL Server (`DB_ENCRYPT` & Safe Password) Tanpa `DATABASE_URL`
+- **`ConfigManager::get_db_url()` & `DatabaseConfig` (`src/core/config/mod.rs`, `src/config/database.rs`)**:
+  - Menambahkan dukungan variabel `.env` `DB_ENCRYPT` (misal `DB_ENCRYPT=DANGER_PLAINTEXT`) untuk koneksi MSSQL/SQL Server tanpa perlu menulis `DATABASE_URL` secara manual.
+  - Membungkus `DB_PASSWORD` otomatis dengan `{...}` bila mengandung karakter `;` atau `=` agar tidak memotong parser JDBC.
+  - Menambahkan unit test `test_get_db_url_mssql_without_database_url_and_with_db_encrypt` dan `test_get_db_url_mssql_without_db_encrypt`.
+- **Dokumentasi (`docs/documentations/04_model_dan_eloquent_orm.md`)**:
+  - Menambahkan panduan konfigurasi `.env` MSSQL tanpa `DATABASE_URL` beserta opsi `DB_TRUST_CERT` dan `DB_ENCRYPT`.
+
 ## [1.4.1] - 2026-12-08
 
 ### 🧹 Penyeragaman `PakemResult` di Skeleton Starter, Stub & Dokumentasi

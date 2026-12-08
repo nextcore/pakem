@@ -130,13 +130,27 @@ impl ConfigManager {
                 let host = self.get_or("DB_HOST", "127.0.0.1");
                 let port = self.get_or("DB_PORT", "1433");
                 let user = self.get_or("DB_USERNAME", "sa");
-                let pass = self.get_or("DB_PASSWORD", "");
+                let raw_pass = self.get_or("DB_PASSWORD", "");
+                let pass = if (raw_pass.contains(';') || raw_pass.contains('='))
+                    && !(raw_pass.starts_with('{') && raw_pass.ends_with('}'))
+                {
+                    format!("{{{}}}", raw_pass)
+                } else {
+                    raw_pass
+                };
                 let db = self.get_or("DB_DATABASE", "pakem");
                 let trust = self.get_or("DB_TRUST_CERT", "true");
-                format!(
+                let mut jdbc = format!(
                     "jdbc:sqlserver://{}:{};user={};password={};database={};trustServerCertificate={}",
                     host, port, user, pass, db, trust
-                )
+                );
+                if let Some(encrypt) = self.get("DB_ENCRYPT") {
+                    let encrypt = encrypt.trim();
+                    if !encrypt.is_empty() {
+                        jdbc.push_str(&format!(";encrypt={}", encrypt));
+                    }
+                }
+                jdbc
             }
             _ => {
                 let fallback = self.get_or("DATABASE_URL", "sqlite:./database.sqlite");
@@ -159,3 +173,48 @@ impl ConfigManager {
 
 /// Helper untuk memudahkan akses config jika menggunakan Arc.
 pub type Config = Arc<ConfigManager>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_get_db_url_mssql_without_database_url_and_with_db_encrypt() {
+        let mut cfg = ConfigManager {
+            settings: HashMap::new(),
+        };
+        cfg.set("DB_CONNECTION", "mssql");
+        cfg.set("DB_HOST", "192.168.0.205");
+        cfg.set("DB_PORT", "49257");
+        cfg.set("DB_DATABASE", "DBSIMRS");
+        cfg.set("DB_USERNAME", "sa");
+        cfg.set("DB_PASSWORD", "rahasia;123");
+        cfg.set("DB_TRUST_CERT", "true");
+        cfg.set("DB_ENCRYPT", "DANGER_PLAINTEXT");
+
+        let url = cfg.get_db_url();
+        assert_eq!(
+            url,
+            "jdbc:sqlserver://192.168.0.205:49257;user=sa;password={rahasia;123};database=DBSIMRS;trustServerCertificate=true;encrypt=DANGER_PLAINTEXT"
+        );
+    }
+
+    #[test]
+    fn test_get_db_url_mssql_without_db_encrypt() {
+        let mut cfg = ConfigManager {
+            settings: HashMap::new(),
+        };
+        cfg.set("DB_CONNECTION", "sqlsrv");
+        cfg.set("DB_HOST", "127.0.0.1");
+        cfg.set("DB_PORT", "1433");
+        cfg.set("DB_DATABASE", "pakem_db");
+        cfg.set("DB_USERNAME", "sa");
+        cfg.set("DB_PASSWORD", "YourPassword123");
+
+        let url = cfg.get_db_url();
+        assert_eq!(
+            url,
+            "jdbc:sqlserver://127.0.0.1:1433;user=sa;password=YourPassword123;database=pakem_db;trustServerCertificate=true"
+        );
+    }
+}
