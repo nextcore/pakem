@@ -1,6 +1,6 @@
 [package]
 name = "pakem"
-version = "1.4.0"
+version = "1.4.1"
 edition = "2024"
 rust-version = "1.85"
 description = "A beautiful, fast, and elegant web framework for Rust — Look like Laravel, Run at Rust Speed"

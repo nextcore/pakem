@@ -25,29 +25,28 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 
 ### B. Standardisasi Return Type
 
-- **Controller Halaman Web (HTML View)**:
-  - **WAJIB** mengembalikan `impl IntoResponse`.
-  - **WAJIB** merender view menggunakan `View::make("nama.view").with("kunci", nilai)...render(req).await` (Bebas tanda ampersand `&` yang merepotkan).
+- **Controller Halaman Web (HTML View) & RESTful API (JSON)**:
+  - **WAJIB** mengembalikan `PakemResult` (alias untuk `Result<Response, AppError>`) agar operator `?` dapat digunakan langsung di seluruh handler.
+  - **WAJIB** merender view menggunakan `req.view("nama.view").with("kunci", nilai)...render().await` (tanpa argumen `req`).
   - Contoh:
 
     ```rust
-    pub async fn index(req: Request) -> impl IntoResponse {
-        let user = req.user.clone().expect("Unauthorized");
-        let users = User::query(req.db()).with("posts").get().await.unwrap_or_default();
+    pub async fn index(req: Request) -> PakemResult {
+        let user = req.user_or_fail()?;
+        let users = User::query(req.db()).with("posts").get().await?;
 
-        // Bersih, elegan, tanpa tanda '&'
-        View::make("dashboard.index")
+        // Bersih, elegan, tanpa argumen di .render()
+        req.view("dashboard.index")
             .with("title", "Dashboard — Pakem")
             .with("user", user)
             .with("users", users)
-            .render(req)
+            .render()
             .await
     }
     ```
 
 - **Controller RESTful API (JSON)**:
-  - **WAJIB** mengembalikan `PakemResult` (alias untuk `Result<Response, AppError>`, kompatibel dengan `PakemResult`).
-  - **WAJIB** memanfaatkan shortcut helper response bawaan `Request`:
+  - **WAJIB** mengembalikan `PakemResult` dan memanfaatkan shortcut helper response bawaan `Request`:
     - `req.ok(data)` ➔ HTTP 200 `{ "success": true, "data": ... }`
     - `req.success(data, "Pesan sukses")` ➔ HTTP 200 `{ "success": true, "message": "...", "data": ... }`
     - `req.created_with(data, "Pesan dibuat")` ➔ HTTP 201 `{ "success": true, "message": "...", "data": ... }`
@@ -72,13 +71,13 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 ### D. Akses Data Kontekstual via `Request`
 
 - Akses Database: `req.db()` atau `req.db_arc()`.
-- Akses User Login: `req.user` atau `req.user()`.
+- Akses User Login: `req.user_or_fail()?` (mengembalikan 401 bila belum login) atau `req.user` / `req.user()` (`Option`).
 - Akses Path ID: `let id = req.id_or_fail()?;`.
 - Akses Query Param: `let search = req.query_val("search");`.
 - Akses Paginasi: `let (page, per_page) = req.pagination();`.
 - Akses Storage: `req.storage()`.
 - Akses Mailer: `req.mail()`.
-- Redirect Fluen: `req.redirect("/dashboard").with_success("Sukses!").go(req).await` (tanpa `&`).
+- Redirect Fluen: `req.redirect("/dashboard").with_success("Sukses!").go().await` (tanpa argumen).
 - Upload Gambar/File: `form.store_image(req.storage(), "avatar", "avatars", 2, Some((300, 300))).await` (tanpa `&`).
 
 ---
@@ -143,11 +142,11 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
 6. **Pola Standar Pembuatan CRUD Lengkap (Eloquent + Controller + View)**:
    Saat AI atau developer membuat fitur CRUD baru (baik di proyek baru/starter maupun modul baru), ikuti pola baku berikut:
    - **Model (`PakemModel`)**: Definisikan struct dengan `#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]` dan `#[table("...")]` (`FromRow` sudah otomatis di-generate oleh `PakemModel`).
-   - **Controller (`req: Request`)**:
-     - `index`: `let items = Item::query(req.db()).order_by("id", "DESC").get().await.unwrap_or_default();` lalu `View::make("items.index").with("items", items).render(req).await`.
-     - `store`: Validasi input (atau `PakemMultipart` jika ada upload gambar dengan `form.store_image(req.storage(), "image", "items", 2, None).await`), simpan dengan `item.save(req.db()).await`, lalu `req.redirect("/items").with_success("Berhasil disimpan!").go(req).await`.
-     - `update`: Ambil `let id = req.id_or_fail()?;`, cari dengan `Item::find(req.db(), id).await?`, perbarui field, `.save(req.db()).await`, lalu `.go(req).await`.
-     - `destroy`: Cari dengan `let item = Item::find(req.db(), id).await?.or_404("Tidak ditemukan")?;`, hapus via `item.delete(req.db()).await?`, lalu `req.redirect("/items").with_success("Berhasil dihapus!").go(req).await`.
+   - **Controller (`req: Request -> PakemResult`)**:
+     - `index`: `let items = Item::query(req.db()).order_by("id", "DESC").get().await?;` lalu `req.view("items.index").with("items", items).render().await`.
+     - `store`: Validasi input (atau `PakemMultipart` jika ada upload gambar dengan `form.store_image(req.storage(), "image", "items", 2, None).await`), simpan dengan `Item::create(req.db(), item).await?`, lalu `req.redirect("/items").with_success("Berhasil disimpan!").go().await`.
+     - `update`: Ambil `let id = req.id_or_fail()?;`, cari dengan `let mut item = Item::find(req.db(), id).await?.or_404("Item")?;`, perbarui field, `item.save(req.db()).await?;`, lalu `req.redirect("/items").with_success("Berhasil diperbarui!").go().await`.
+     - `destroy`: Cari dengan `let item = Item::find(req.db(), id).await?.or_404("Item")?;`, hapus via `item.delete(req.db()).await?;`, lalu `req.redirect("/items").with_success("Berhasil dihapus!").go().await`.
    - **View (`.blade.rs`)**: Gunakan sintaks bersih tanpa `$` (`@foreach(items as item)`, `{{ item.name }}`), form `POST` wajib `@csrf`, dan `@method('PUT')`/`@method('DELETE')` untuk update/hapus.
 
 ---

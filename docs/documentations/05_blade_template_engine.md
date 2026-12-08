@@ -296,12 +296,12 @@ Fitur proteksi otomatis yang diaktifkan meliputi:
 ### B. Konfigurasi via Controller atau `.env`
 Anda juga dapat mengontrol proteksi shield dan minifikasi HTML secara terpusat:
 ```rust
-// Pada Controller
-View::make("dashboard.index")
+// Pada Controller (mengembalikan PakemResult)
+req.view("dashboard.index")
     .with("data", data)
     .shield()   // Aktifkan production shield
     .minify()   // Aktifkan minifikasi HTML
-    .render(req)
+    .render()
     .await
 ```
 Atau cukup tambahkan konfigurasi di `.env` produksi:

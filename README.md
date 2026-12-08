@@ -200,10 +200,9 @@ CREATE INDEX IF NOT EXISTS idx_contacts_deleted_at ON contacts(deleted_at);
 ### 2. Model Kontak (`src/app/models/contact.rs`)
 ```rust
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
 use pakem::prelude::*;
 
-#[derive(Debug, Serialize, Deserialize, FromRow, Clone, Default, PakemModel)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PakemModel)]
 #[table("contacts")]
 pub struct Contact {
     pub id: i64,
@@ -266,11 +265,10 @@ impl ContactController {
 
     /// GET /api/contacts/:id — Ambil detail satu kontak
     pub async fn api_show(req: Request) -> PakemResult {
-        let id = req.id_or_fail()?;
-        match Contact::find(req.db(), id).await? {
-            Some(contact) => req.ok(contact),
-            None => req.not_found("Kontak tidak ditemukan"),
-        }
+        let contact = Contact::find(req.db(), req.id_or_fail()?)
+            .await?
+            .or_404("Kontak")?;
+        req.ok(contact)
     }
 
     /// POST /api/contacts — Simpan kontak baru (Active Record)
@@ -278,16 +276,18 @@ impl ContactController {
         req: Request,
         ValidatedJson(payload): ValidatedJson<CreateContactRequest>,
     ) -> PakemResult {
-        let mut contact = Contact {
-            name: payload.name,
-            email: payload.email,
-            phone: payload.phone,
-            address: payload.address,
-            company: payload.company,
-            ..Default::default()
-        };
-        let id = contact.save(req.db()).await?;
-        contact.id = id;
+        let contact = Contact::create(
+            req.db(),
+            Contact {
+                name: payload.name,
+                email: payload.email,
+                phone: payload.phone,
+                address: payload.address,
+                company: payload.company,
+                ..Default::default()
+            },
+        )
+        .await?;
         req.created_with(contact, "Kontak berhasil ditambahkan")
     }
 
@@ -296,11 +296,9 @@ impl ContactController {
         req: Request,
         ValidatedJson(payload): ValidatedJson<CreateContactRequest>,
     ) -> PakemResult {
-        let id = req.id_or_fail()?;
-        let mut contact = match Contact::find(req.db(), id).await? {
-            Some(c) => c,
-            None => return req.not_found("Kontak tidak ditemukan"),
-        };
+        let mut contact = Contact::find(req.db(), req.id_or_fail()?)
+            .await?
+            .or_404("Kontak")?;
         contact.name = payload.name;
         contact.email = payload.email;
         contact.phone = payload.phone;

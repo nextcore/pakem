@@ -4,6 +4,14 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-08
+
+### 🧹 Penyeragaman `PakemResult` di Skeleton Starter, Stub & Dokumentasi
+- **Skeleton & Stub (`src/cli/skeleton.rs`, `src/cli/stubs/controller.stub`)**:
+  - Memperbarui `WelcomeController`, `DashboardController`, `README.md` starter, `AGENTS.md` starter, dan `controller.stub` agar seluruhnya menggunakan `PakemResult`, `req.user_or_fail()?`, `req.view(...).render().await`, dan `req.redirect(...).go().await`.
+- **Dokumentasi & Pedoman (`AGENTS.md`, `README.md`, `docs/documentations/`)**:
+  - Memperbarui `AGENTS.md`, `README.md`, `05_blade_template_engine.md`, dan `14_pakem_aurora_starter_kit.md` ke standar `PakemResult` Phase 5, `OptionExt::or_404`, `Model::create`, serta menghapus `FromRow` yang bentrok dengan `#[derive(PakemModel)]`.
+
 ## [1.4.0] - 2026-12-07
 
 ### ✨ Phase 5: Ergonomi Controller, Service, Request, Generator & Dokumentasi

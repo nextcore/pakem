@@ -274,42 +274,41 @@ async fn main() {
     ).ok();
 
     // 7. src/app/controllers/welcome_controller.rs
-    let welcome_ctrl = r#"use axum::response::IntoResponse;
-use pakem::core::request::Request;
+    let welcome_ctrl = r#"use pakem::prelude::*;
 
 // =========================================================================
 //                        WELCOME CONTROLLER
 // =========================================================================
-// Controllers handle incoming HTTP requests and return responses.
-// In Pakem, controllers are simple async functions. They can receive Request
+// Controllers handle incoming HTTP requests and return PakemResult.
+// In Pakem, controllers are simple async functions. They receive Request
 // automatically which provides access to views, database, and session.
 
 pub struct WelcomeController;
 
 impl WelcomeController {
     // Renders the main welcoming landing page
-    pub async fn index(req: Request) -> impl IntoResponse {
+    pub async fn index(req: Request) -> PakemResult {
         req.view("welcome")
             .with("title", "Welcome to Pakem")
             .with("app_name", "Pakem Framework")
-            .with("version", "0.3.0")
-            .render(req)
+            .with("version", "1.4.0")
+            .render()
             .await
     }
 
     // Renders the Login page
-    pub async fn login(req: Request) -> impl IntoResponse {
+    pub async fn login(req: Request) -> PakemResult {
         req.view("auth.login")
             .with("title", "Login - Pakem")
-            .render(req)
+            .render()
             .await
     }
 
     // Renders the Register page
-    pub async fn register(req: Request) -> impl IntoResponse {
+    pub async fn register(req: Request) -> PakemResult {
         req.view("auth.register")
             .with("title", "Register - Pakem")
-            .render(req)
+            .render()
             .await
     }
 }
@@ -317,17 +316,17 @@ impl WelcomeController {
     fs::write(base.join("src/app/controllers/welcome_controller.rs"), welcome_ctrl).ok();
 
     // 7b. src/app/controllers/dashboard_controller.rs
-    let dashboard_ctrl = r#"use axum::response::IntoResponse;
-use pakem::core::request::Request;
+    let dashboard_ctrl = r#"use pakem::prelude::*;
 
 pub struct DashboardController;
 
 impl DashboardController {
     /// GET /dashboard — Main dashboard page (requires auth)
-    pub async fn index(req: Request) -> impl IntoResponse {
+    pub async fn index(req: Request) -> PakemResult {
+        let _user = req.user_or_fail()?;
         req.view("dashboard.index")
             .with("title", "Dashboard")
-            .render(&req)
+            .render()
             .await
     }
 }
@@ -946,10 +945,10 @@ Create a file at `resources/views/about.blade.rs` and write standard HTML:
 ### Step B: Create a Controller Method
 Open `src/app/controllers/welcome_controller.rs` and add a new method:
 ```rust
-pub async fn about(req: Request) -> impl IntoResponse {{
-    View::make("about")
+pub async fn about(req: Request) -> PakemResult {{
+    req.view("about")
         .with("title", "About Us")
-        .render(req)
+        .render()
         .await
 }}
 ```
@@ -983,8 +982,9 @@ Enjoy building something incredibly fast, secure, and beautiful with **Pakem**!
 
 ## 2. Controller (`src/app/controllers/`)
 - Gunakan satu parameter `req: Request` (dilarang memakai extractor mentah `State(state)`).
-- Render view HTML dengan `View::make("nama.view").with("key", val).render(req).await` (tanpa `&`).
-- Redirect fluen tanpa `&`: `req.redirect("/path").with_success("Sukses!").go(req).await`.
+- Kembalikan `PakemResult` di seluruh handler controller agar tanda `?` dapat digunakan secara langsung.
+- Render view HTML dengan `req.view("nama.view").with("key", val).render().await`.
+- Redirect fluen tanpa argumen: `req.redirect("/path").with_success("Sukses!").go().await`.
 - Upload gambar tanpa `&`: `form.store_image(req.storage(), "avatar", "avatars", 2, Some((300, 300))).await`.
 
 ## 3. Blade View (`resources/views/*.blade.rs`)

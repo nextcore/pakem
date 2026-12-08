@@ -1,22 +1,23 @@
-use axum::Json;
-use serde_json::{json, Value};
+use pakem::prelude::*;
+use serde_json::json;
 
 pub struct {{name}};
 
 impl {{name}} {
     /// GET /
-    pub async fn index() -> Json<Value> {
-        Json(json!({
-            "success": true,
+    pub async fn index(req: Request) -> PakemResult {
+        req.ok(json!({
             "message": "Index from {{name}}"
         }))
     }
 
     /// POST /
-    pub async fn store() -> Json<Value> {
-        Json(json!({
-            "success": true,
-            "message": "Store from {{name}}"
-        }))
+    pub async fn store(req: Request) -> PakemResult {
+        req.created_with(
+            json!({
+                "message": "Store from {{name}}"
+            }),
+            "Data berhasil disimpan",
+        )
     }
 }
