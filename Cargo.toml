@@ -1,6 +1,6 @@
 [package]
 name = "pakem"
-version = "1.4.2"
+version = "1.5.0"
 edition = "2024"
 rust-version = "1.85"
 description = "A beautiful, fast, and elegant web framework for Rust — Look like Laravel, Run at Rust Speed"
@@ -19,8 +19,8 @@ path = "src/lib.rs"
 all-features = true
 
 [dependencies]
-pakem-orm = { version = "0.2.0", default-features = false }
-pakem-derive = { version = "1.2.0" }
+pakem-orm = { version = "0.3.0", default-features = false }
+pakem-derive = { version = "1.2.1" }
 pakem-blade = { version = "1.1.4" }
 indonesian-script = { version = "0.1.2" }
 tokio = { version = "1", features = ["full"] }

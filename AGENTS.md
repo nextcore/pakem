@@ -149,6 +149,9 @@ Dokumen ini adalah pedoman mutlak (**Rules & Standards**) bagi seluruh AI Agent 
      - `destroy`: Cari dengan `let item = Item::find(req.db(), id).await?.or_404("Item")?;`, hapus via `item.delete(req.db()).await?;`, lalu `req.redirect("/items").with_success("Berhasil dihapus!").go().await`.
    - **View (`.blade.rs`)**: Gunakan sintaks bersih tanpa `$` (`@foreach(items as item)`, `{{ item.name }}`), form `POST` wajib `@csrf`, dan `@method('PUT')`/`@method('DELETE')` untuk update/hapus.
 
+7. **Pengambilan Kolom Dinamis Wajib Lewat `Row` Getter**:
+   Saat memakai `req.table(...)` / `tx.table(...)`, ambil kolom lewat getter `Row` (`row.string("name")?`, `row.text("kode_pegawai")?`, `row.int("id")?`, `value_string`, `first_as`, `get_as` dengan `#[serde(deserialize_with = "pakem::serde::trim")]`), **bukan** `row.get("col").and_then(|v| v.as_str()).unwrap_or("").to_string()`.
+
 ---
 
 ## 🎨 4. Rules untuk View (Blade Engine — `resources/views/`)

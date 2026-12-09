@@ -8,6 +8,9 @@ pub mod cli;
 pub mod config;
 pub mod core;
 pub use pakem_orm::database;
+pub mod serde {
+    pub use pakem_orm::serde::*;
+}
 pub mod http;
 pub mod support;
 pub use crate::support::sql;
@@ -43,7 +46,7 @@ pub mod prelude {
     pub use axum::response::{Html, IntoResponse, Json, Response};
     pub use axum::Form;
     pub use crate::core::blade::BladeContext as Context;
-    pub use crate::core::error::{AppError, OptionExt, ServiceResult};
+    pub use crate::core::error::{AppError, OptionExt, ServiceResult, TableQueryBuilderExt};
     pub use crate::core::request::{ApiRequest, AppSession, ExtractDb, HttpResult, OptionalUser, PakemResult, Request, RequestLike};
     pub use crate::core::response::ApiResponse;
     pub use crate::core::validation::{ValidatedForm, ValidatedJson};
@@ -53,9 +56,10 @@ pub mod prelude {
     pub use crate::database::connection::{DatabasePool, Db};
     pub use crate::database::facade::DB;
     pub use crate::database::transaction::{Transaction, TableQueryBuilder};
+    pub use crate::database::row::Row;
     pub use crate::database::model::{Model, IntoForeignKey};
     pub use crate::database::native::{batch_load_belongs_to, batch_load_has_many, IntoNativeBind, NativeQueryBuilder};
-    pub use crate::database::orm::{LengthAwarePaginator, OrmResult, QueryBuilder};
+    pub use crate::database::orm::{CursorPaginator, LengthAwarePaginator, OrmResult, QueryBuilder, RelationFilter};
     pub use crate::database::typed::{Column, ColumnValue, Condition, Order};
     pub use crate::database::factory::{Factory, FactoryBuilder, HasFactory};
     pub use crate::database::faker::Faker;

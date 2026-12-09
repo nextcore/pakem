@@ -684,6 +684,75 @@ Product::query(req.db()).where_eq("id", 1).force_delete().await?;
 
 ---
 
+## 14. JOIN, Grup Kondisi, Subquery & `Row` Ergonomis (Phase 6)
+
+### A. Fluent JOIN pada `QueryBuilder` & `TableQueryBuilder`
+
+Pakem ORM mendukung `join`, `left_join`, `right_join`, `cross_join`, `join_op`, `on`, `or_on`, `on_value`, dan `join_not_deleted()` dengan auto-qualify kolom tabel utama agar tidak ambigu:
+
+```rust
+let rows = req.table("users AS u").await?
+    .select("u.id, u.name, p.title AS post_title")
+    .join("posts AS p", "p.user_id", "u.id")
+    .on_value("p.status", "=", "published")
+    .join_not_deleted()
+    .left_join("profiles AS pr", "pr.user_id", "u.id")
+    .where_eq("status", "active")
+    .order_by_desc("id")
+    .limit(20)
+    .get()
+    .await?;
+```
+
+> [!NOTE]
+> `paginate()` pada query dengan `JOIN` otomatis menghitung `COUNT(DISTINCT <tabel>.id)` agar total halaman tidak membengkak. Untuk mutasi (`update`/`delete`), gunakan subquery `where_in_query` sebagai pengganti `JOIN`.
+
+### B. Grup Kondisi, Pencarian Aman & `cursor_paginate`
+
+```rust
+let hasil = Post::query(req.db())
+    .where_eq("status", "published")
+    .where_group(|q| q.contains("title", "100%").or_contains("status", "pub"))
+    .when_some(req.query_val("sort"), |q, s| q.sort_by(&s, "DESC", &["created_at", "views"]))
+    .cursor_paginate("id", None, 20)
+    .await?;
+```
+
+- `contains`, `starts_with`, `ends_with`, dan `search(&["title", "body"], kata)` otomatis meng-escape karakter `%`, `_`, dan `\`.
+- `where_exists`, `where_in_query`, `where_has_where`, `has_count`, `scope`, `sole`, `sum_i64`, `sum_decimal`, dan `lock_for_update` tersedia langsung pada `QueryBuilder`.
+
+### C. Pengambilan Data Ringkas dengan `Row` & `pakem::serde`
+
+`TableQueryBuilder` mengembalikan `Row` (yang melakukan `Deref` ke `serde_json::Value` sehingga `row.get("x")` tetap kompatibel):
+
+```rust
+// Ambil per kolom dengan error yang jelas jika kolom hilang / salah tipe
+let user = req.table("users").await?.where_eq("id", id).first_or_404("User").await?;
+let nama = user.string("name")?;
+let kode = user.text("kode_pegawai")?; // otomatis .trim() untuk CHAR(n)
+
+// Ambil satu nilai langsung
+let email = req.table("users").await?.where_eq("id", id)
+    .value_string("email").await?.or_404("User")?;
+
+// Atau langsung ke struct DTO dengan helper serde
+#[derive(Deserialize)]
+struct UserPegawai {
+    id: i64,
+    name: String,
+    #[serde(deserialize_with = "pakem::serde::trim")]
+    kode_pegawai: String,
+}
+
+let dto: UserPegawai = req.table("users AS u").await?
+    .select("u.id, u.name, pr.kode_pegawai")
+    .join("profiles AS pr", "pr.user_id", "u.id")
+    .where_eq("u.id", id)
+    .first_as().await?.or_404("User")?;
+```
+
+---
+
 ### Navigasi Modul:
 
 - **Sebelumnya**: [Modul 03: Controller & Request](./03_controller_dan_request.md) 

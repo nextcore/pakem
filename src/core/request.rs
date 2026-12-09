@@ -514,7 +514,7 @@ impl Request {
     }
 
     /// Cari satu baris data berdasarkan ID langsung dari request (Gaya 2: Contextual Request).
-    pub async fn find(&self, table: &'static str, id: i64) -> Result<Option<serde_json::Value>, crate::core::error::AppError> {
+    pub async fn find(&self, table: &'static str, id: i64) -> Result<Option<crate::database::row::Row>, crate::core::error::AppError> {
         let builder = self.table(table).await?;
         Ok(builder.where_eq("id", id).first().await?)
     }

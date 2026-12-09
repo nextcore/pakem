@@ -4,6 +4,15 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-09
+
+### ✨ Phase 6: Integrasi `Row`, `pakem::serde`, `TableQueryBuilderExt`, & Dokumentasi ORM
+- **`Row` & `TableQueryBuilderExt` (`src/core/request.rs`, `src/core/error.rs`, `src/lib.rs`)**:
+  - `Request::find` kini mengembalikan `Result<Option<Row>, AppError>`.
+  - Menambahkan `TableQueryBuilderExt::first_or_404("Resource")` dan mengekspor `Row`, `CursorPaginator`, `RelationFilter`, `TableQueryBuilderExt`, serta `pakem::serde` (`trim`, `trim_opt`, `empty_as_none`, `bool_from_any`, `string_from_number`, `decimal_from_any`) di `pakem::prelude::*`.
+- **Dokumentasi & Pedoman (`docs/documentations/04_model_dan_eloquent_orm.md`, `AGENTS.md`)**:
+  - Menambahkan panduan JOIN, grup kondisi, `cursor_paginate`, `Row`, dan `pakem::serde` di Modul 04 serta aturan wajib penggunaan getter `Row` di `AGENTS.md`.
+
 ## [1.4.2] - 2026-12-08
 
 ### ⚙️ Dukungan `.env` SQL Server (`DB_ENCRYPT` & Safe Password) Tanpa `DATABASE_URL`

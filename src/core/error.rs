@@ -139,6 +139,18 @@ impl<T> OptionExt<T> for Option<T> {
     }
 }
 
+/// Extension untuk `TableQueryBuilder` agar mendukung `.first_or_404("Resource")` langsung di handler.
+#[allow(async_fn_in_trait)]
+pub trait TableQueryBuilderExt {
+    async fn first_or_404(&self, nama: &str) -> Result<crate::database::row::Row, AppError>;
+}
+
+impl TableQueryBuilderExt for crate::database::transaction::TableQueryBuilder {
+    async fn first_or_404(&self, nama: &str) -> Result<crate::database::row::Row, AppError> {
+        self.first().await?.or_404(nama)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
