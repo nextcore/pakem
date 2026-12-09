@@ -2,8 +2,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, RwLock};
 pub use crate::core::blade::{BladeContext, BladeEngine};
-use pakem_blade::cache::{CacheMode, TemplateCache};
-use pakem_blade::lexer::BladeErrorKind;
+use crate::core::blade::cache::{CacheMode, TemplateCache};
+use crate::core::blade::lexer::BladeErrorKind;
 
 type ViewComposerCallback = Arc<dyn Fn(&crate::core::request::Request, &mut BladeContext) + Send + Sync>;
 

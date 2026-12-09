@@ -4,6 +4,17 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-09
+
+### ⚡ Modularisasi Feature Flags (`lite`, `api`, `fullstack`) & Zero-Bloat Build
+- **Pemangkasan Fitur Inti (`Cargo.toml`, `src/lib.rs`, `src/core/`)**:
+  - Memangkas fitur default `tokio` (`rt-multi-thread`, `macros`, `net`, `time`, `sync`, `signal`), `axum` (`macros`), dan `tower-http` (`catch-panic`, `cors`, `trace`).
+  - Memisahkan `clap`, `zip`, dan `walkdir` ke balik fitur `cli` (`required-features = ["cli"]` pada `[[bin]] pakem`) dan `backup` agar aplikasi web tidak lagi mengompilasi dependensi CLI.
+  - Membuat `pakem-blade` (`blade`), `indonesian-script` (`is-engine`), `reqwest` (`http-client`), `multipart`, `static-files`, dan `compression` opsional (`optional = true`) dengan stub aman saat nonaktif.
+  - Menambahkan preset `core` / `lite` di samping `api` dan `fullstack` (default tetap `fullstack` untuk kompatibilitas mundur).
+- **Ekspor `pakem-orm` `0.3.1` (`src/lib.rs`)**:
+  - Mengekspor `Expr`, `SqlType`, `VarcharLen`, `Func`, serta helper (`col`, `val`, `cast`, `rtrim`, `ltrim`, `trim`, `upper`, `lower`, `coalesce`, `len`, `substr`, `concat`) ke `pakem::prelude::*`.
+
 ## [1.5.0] - 2026-12-09
 
 ### ✨ Phase 6: Integrasi `Row`, `pakem::serde`, `TableQueryBuilderExt`, & Dokumentasi ORM

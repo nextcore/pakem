@@ -310,6 +310,7 @@ pub struct PakemPluginManager {
     metrics: Arc<PluginMetricsTracker>,
 }
 
+#[cfg(feature = "blade")]
 impl pakem_blade::BladePluginRunner for PakemPluginManager {
     fn call_filter(&self, plugin_name: &str, func_name: &str, arg: &str) -> Result<String, String> {
         self.call_filter(plugin_name, func_name, arg).map_err(|e| e.to_string())

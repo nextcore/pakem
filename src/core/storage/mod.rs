@@ -1,7 +1,9 @@
 pub mod local;
+#[cfg(feature = "http-client")]
 pub mod s3;
 
 pub use local::LocalStorage;
+#[cfg(feature = "http-client")]
 pub use s3::{S3Config, S3Storage};
 
 use async_trait::async_trait;

@@ -1,11 +1,10 @@
+#[cfg(feature = "multipart")]
 use crate::core::application::AppState;
-use axum::{
-    body::Body,
-    extract::{FromRequest, Multipart},
-    http::Request,
-};
+#[cfg(feature = "multipart")]
+use axum::{body::Body, extract::{FromRequest, Multipart}, http::Request};
 #[cfg(feature = "media")]
 use image::ImageFormat;
+#[cfg(feature = "multipart")]
 use std::collections::HashMap;
 #[cfg(feature = "media")]
 use std::io::Cursor;
@@ -143,11 +142,13 @@ impl UploadedFile {
 }
 
 /// PakemMultipart — Extractor ramah Laravel untuk menangani multipart/form-data.
+#[cfg(feature = "multipart")]
 pub struct PakemMultipart {
     pub fields: HashMap<String, String>,
     pub files: HashMap<String, Vec<UploadedFile>>,
 }
 
+#[cfg(feature = "multipart")]
 impl<S> FromRequest<S> for PakemMultipart
 where
     S: Send + Sync,
@@ -209,6 +210,7 @@ where
     }
 }
 
+#[cfg(feature = "multipart")]
 impl PakemMultipart {
     /// Ambil satu file berdasarkan nama field.
     pub fn file(&self, name: &str) -> Option<&UploadedFile> {

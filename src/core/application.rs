@@ -17,6 +17,7 @@ use axum_csrf::CsrfLayer;
 use std::sync::Arc;
 use time::Duration;
 use tower_http::catch_panic::CatchPanicLayer;
+#[cfg(feature = "static-files")]
 use tower_http::services::ServeDir;
 use tower_sessions::{Expiry, MemoryStore, SessionManagerLayer};
 #[cfg(feature = "mysql")]
@@ -238,15 +239,20 @@ impl Application {
             .route(
                 "/health",
                 axum::routing::get(crate::http::health::health_check_handler),
-            )
-            .route(
-                "/pakem/echo",
-                axum::routing::get(crate::core::echo::handler::echo_handler),
-            )
-            .route(
-                "/pakem/echo/auth",
-                axum::routing::post(crate::core::echo::handler::echo_auth_handler),
             );
+
+        #[cfg(feature = "echo")]
+        {
+            axum_app = axum_app
+                .route(
+                    "/pakem/echo",
+                    axum::routing::get(crate::core::echo::handler::echo_handler),
+                )
+                .route(
+                    "/pakem/echo/auth",
+                    axum::routing::post(crate::core::echo::handler::echo_auth_handler),
+                );
+        }
 
         #[cfg(feature = "monitor")]
         {
@@ -273,21 +279,24 @@ impl Application {
                 );
         }
 
-        axum_app = axum_app
-            .nest_service("/js", ServeDir::new("resources/js"))
-            .nest_service("/images", ServeDir::new("resources/images"))
-            .nest_service("/img", ServeDir::new("public/img"))
-            .nest_service("/assets", ServeDir::new("public/assets"))
-            .nest_service("/fonts", ServeDir::new("public/fonts"))
-            .nest_service("/lib", ServeDir::new("public/lib"))
-            .nest_service("/sound", ServeDir::new("public/sound"))
-            .nest_service(
-                "/storage",
-                tower_http::services::ServeDir::new("storage/app/public"),
-            );
+        #[cfg(feature = "static-files")]
+        {
+            axum_app = axum_app
+                .nest_service("/js", ServeDir::new("resources/js"))
+                .nest_service("/images", ServeDir::new("resources/images"))
+                .nest_service("/img", ServeDir::new("public/img"))
+                .nest_service("/assets", ServeDir::new("public/assets"))
+                .nest_service("/fonts", ServeDir::new("public/fonts"))
+                .nest_service("/lib", ServeDir::new("public/lib"))
+                .nest_service("/sound", ServeDir::new("public/sound"))
+                .nest_service(
+                    "/storage",
+                    tower_http::services::ServeDir::new("storage/app/public"),
+                );
 
-        if std::path::Path::new("public").exists() {
-            axum_app = axum_app.fallback_service(ServeDir::new("public"));
+            if std::path::Path::new("public").exists() {
+                axum_app = axum_app.fallback_service(ServeDir::new("public"));
+            }
         }
 
         for extra in self.extra_routers.clone() {
@@ -298,12 +307,17 @@ impl Application {
             return axum_app.with_state(state.clone());
         }
 
-        let router = axum_app
+        #[allow(unused_mut)]
+        let mut router = axum_app
             // .fallback(ErrorController::not_found)
-            .with_state(state.clone())
-            // ── Middleware dasar (urutan: dari luar ke dalam) ──────────────
-            // Catatan: `security_headers` sudah dipasang oleh `HttpKernel::global_middleware`.
-            .layer(tower_http::compression::CompressionLayer::new())
+            .with_state(state.clone());
+
+        #[cfg(feature = "compression")]
+        {
+            router = router.layer(tower_http::compression::CompressionLayer::new());
+        }
+
+        let router = router
             .layer(from_fn_with_state(
                 state.clone(),
                 crate::core::rate_limit::rate_limit_middleware,
@@ -505,6 +519,7 @@ impl Application {
         storage_manager.add_disk("public", local_driver);
 
         // Disk S3 (AWS S3, Cloudflare R2, MinIO)
+        #[cfg(feature = "http-client")]
         if let Some(s3_config) = crate::core::storage::S3Config::from_env() {
             storage_manager.add_disk(
                 "s3",
@@ -553,7 +568,9 @@ impl Application {
         let state_arc = Arc::new(state);
 
         // ── 5. Inisialisasi Session Store (Persistent) ──────────────────────
+        #[allow(unused_variables)]
         let session_db_url = config.get_db_url();
+        #[allow(unused_mut)]
         let mut session_store = PakemSessionStore::Memory(MemoryStore::default());
 
         if db_pool.is_some() {

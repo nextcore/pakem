@@ -1,6 +1,6 @@
 [package]
 name = "pakem"
-version = "1.5.0"
+version = "1.5.1"
 edition = "2024"
 rust-version = "1.85"
 description = "A beautiful, fast, and elegant web framework for Rust — Look like Laravel, Run at Rust Speed"
@@ -19,12 +19,12 @@ path = "src/lib.rs"
 all-features = true
 
 [dependencies]
-pakem-orm = { version = "0.3.0", default-features = false }
+pakem-orm = { version = "0.3.1", default-features = false }
 pakem-derive = { version = "1.2.1" }
-pakem-blade = { version = "1.1.4" }
-indonesian-script = { version = "0.1.2" }
-tokio = { version = "1", features = ["full"] }
-axum = { version = "0.8", features = ["macros", "multipart", "ws"] }
+pakem-blade = { version = "1.2.0", optional = true }
+indonesian-script = { version = "0.1.2", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal"] }
+axum = { version = "0.8", features = ["macros"] }
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -37,12 +37,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "macros", "any", "chrono", "uuid", "rust_decimal"] }
 jsonwebtoken = "9"
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive"], optional = true }
 chrono = { version = "0.4", features = ["serde"] }
 regex = "1"
 validator = { version = "0.18", features = ["derive"] }
 bcrypt = "0.15"
-tower-http = { version = "0.6", features = ["catch-panic", "cors", "trace", "fs", "compression-gzip", "compression-br"] }
+tower-http = { version = "0.6", features = ["catch-panic", "cors", "trace"] }
 tower = { version = "0.5", features = ["util"] }
 thiserror = "2.0.18"
 tower-sessions = "0.15"
@@ -55,12 +55,12 @@ rust_decimal = { version = "1", features = ["serde", "maths"] }
 rust_decimal_macros = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"], optional = true }
 oauth2 = { version = "5.0", optional = true }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
 rand = "0.8"
 rustyline = { version = "14.0", optional = true }
 tokio-cron-scheduler = { version = "0.10", optional = true }
-zip = { version = "9", default-features = false, features = ["deflate"] }
-walkdir = "2"
+zip = { version = "9", default-features = false, features = ["deflate"], optional = true }
+walkdir = { version = "2", optional = true }
 wasmi = { version = "2.0", optional = true }
 sysinfo = { version = "0.33", optional = true }
 mimalloc = { version = "0.1", optional = true }
@@ -83,21 +83,31 @@ tokio-util = { version = "0.7", features = ["compat"], optional = true }
 
 [features]
 default = ["fullstack"]
-fullstack = ["postgres", "sqlite", "queue", "echo", "scheduler", "wasm", "is-engine", "media", "socialite", "tinker", "monitor"]
-api = ["queue"]
-all = ["sqlite", "postgres", "mysql", "mssql", "redis", "queue", "echo", "scheduler", "wasm", "is-engine", "media", "socialite", "tinker", "monitor"]
+core = []
+lite = ["core"]
+fullstack = ["api", "postgres", "sqlite", "blade", "is-engine", "backup", "http-client", "queue", "echo", "storage", "compression", "scheduler", "wasm", "media", "socialite", "tinker", "monitor", "tokio/fs"]
+api = ["core", "queue"]
+all = ["sqlite", "postgres", "mysql", "mssql", "redis", "blade", "is-engine", "backup", "http-client", "queue", "echo", "storage", "compression", "scheduler", "wasm", "media", "socialite", "tinker", "monitor", "cli", "tokio/full"]
 sqlite = ["pakem-orm/sqlite", "sqlx/sqlite", "tower-sessions-sqlx-store/sqlite"]
 postgres = ["pakem-orm/postgres", "sqlx/postgres", "tower-sessions-sqlx-store/postgres"]
 mysql = ["pakem-orm/mysql", "sqlx/mysql", "tower-sessions-sqlx-store/mysql"]
 mssql = ["pakem-orm/mssql", "dep:tiberius", "dep:bb8", "dep:bb8-tiberius", "dep:tokio-util"]
 redis = ["dep:redis"]
+blade = ["dep:pakem-blade", "tokio/fs"]
+backup = ["dep:zip", "dep:walkdir"]
+http-client = ["dep:reqwest"]
+cli = ["dep:clap", "dep:zip", "dep:walkdir", "tokio/fs", "tokio/process", "tokio/io-std"]
+multipart = ["axum/multipart"]
+static-files = ["tower-http/fs"]
+compression = ["tower-http/compression-gzip", "tower-http/compression-br"]
+storage = ["multipart", "static-files", "tokio/fs"]
 queue = []
-echo = []
+echo = ["axum/ws"]
 scheduler = ["dep:tokio-cron-scheduler"]
 wasm = ["dep:wasmi"]
-is-engine = []
+is-engine = ["dep:indonesian-script"]
 media = ["dep:image"]
-socialite = ["dep:oauth2"]
+socialite = ["dep:oauth2", "http-client"]
 tinker = ["dep:rustyline"]
 monitor = ["dep:sysinfo"]
 fast-alloc = ["dep:mimalloc"]
@@ -105,6 +115,7 @@ fast-alloc = ["dep:mimalloc"]
 [[bin]]
 name = "pakem"
 path = "src/bin/pakem.rs"
+required-features = ["cli"]
 
 [profile.dev]
 debug = 1

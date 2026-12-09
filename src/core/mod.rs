@@ -1,4 +1,5 @@
 pub mod application;
+#[cfg(feature = "backup")]
 pub mod backup;
 pub mod echo;
 pub mod event;
@@ -18,6 +19,7 @@ pub mod mail;
 pub mod middleware;
 #[cfg(feature = "monitor")]
 pub mod monitor;
+#[cfg(feature = "http-client")]
 pub mod notification;
 pub mod queue;
 pub mod rate_limit;
@@ -37,5 +39,6 @@ pub mod view;
 pub mod sandbox;
 pub mod tinker;
 pub mod hardware;
+#[cfg(feature = "http-client")]
 pub mod ai;
 
