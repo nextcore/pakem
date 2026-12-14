@@ -266,3 +266,11 @@ Gaya Phase 5 (`req: Request -> PakemResult`, `ValidatedForm<T>`, `ValidatedJson<
    canting lint
    canting check
    ```
+
+---
+
+## 11. Helper Bawaan, Buku Resep & Kamus
+
+Untuk tugas harian di controller dan service (format Rupiah, `terbilang`, `parse_date` / `date_iso`, `RowsExt`, `Number`, `Search`), gunakan helper bawaan dari `pakem::prelude::*`:
+- 📖 [Buku Resep Pakem (PHP / JS / Pakem)](./recipes.md)
+- 📚 [Kamus Rust & Cheat Sheet: Dari PHP / JS ke Pakem](./kamus_dan_cheat_sheet.md)

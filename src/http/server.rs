@@ -17,7 +17,11 @@ impl Server {
             .unwrap_or_else(|_| panic!("❌ Gagal bind ke {}", self.addr));
 
         println!("🔥 HTTP Server running on http://{}", self.addr);
+        Self::start_listener(listener, router).await;
+    }
 
+    /// Jalankan HTTP server di atas `TcpListener` yang sudah di-bind (mis. untuk mode Desktop `wry`).
+    pub async fn start_listener(listener: TcpListener, router: Router) {
         serve(listener, router)
             .with_graceful_shutdown(shutdown_signal())
             .await

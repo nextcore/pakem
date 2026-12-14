@@ -8,6 +8,7 @@ static PAKEM_GLOBAL_ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 pub mod cli;
 pub mod config;
 pub mod core;
+pub mod helpers;
 pub use pakem_orm::database;
 pub mod serde {
     pub use pakem_orm::serde::*;
@@ -50,6 +51,12 @@ pub mod prelude {
     pub use crate::core::blade::BladeContext as Context;
     pub use crate::core::error::{AppError, OptionExt, ServiceResult, TableQueryBuilderExt};
     pub use crate::support::media::{data_url, sniff_mime, strip_ole_header};
+    pub use crate::helpers::{
+        date_id, date_iso, date_long, date_short, day_name, digits, digits_to_int, first_number,
+        limit, mask, month_name, now_in, pad_left, parse_date, parse_datetime, parse_decimal,
+        parse_decimal_id, render_pattern, roman_month, rupiah, slug, terbilang, terbilang_rupiah,
+        thousands, today, Number, NumberError, RowsExt, Search, SearchMode, Zone,
+    };
     pub use crate::core::request::{ApiRequest, AppSession, ExtractDb, HttpResult, OptionalUser, PakemResult, Request, RequestLike};
     pub use crate::core::request_rules::{RequestValidationErrors, Rules};
     pub use crate::core::filter_resource::{Applies, DateRange, JsonResourceValue, Page, PaginatorResourceExt, ResourcePage};

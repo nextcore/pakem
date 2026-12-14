@@ -45,7 +45,7 @@ sqlite = []
 postgres = []
 mysql = []"#,
             format!(
-                r#"# Database Configuration (PostgreSQL - Laravel Style)
+                r#"# Database Configuration (PostgreSQL - Pakem Style)
 DB_CONNECTION=postgres
 DB_HOST=127.0.0.1
 DB_PORT=5432
@@ -65,7 +65,7 @@ sqlite = []
 postgres = []
 mysql = []"#,
             format!(
-                r#"# Database Configuration (MySQL / MariaDB - Laravel Style)
+                r#"# Database Configuration (MySQL / MariaDB - Pakem Style)
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -161,7 +161,10 @@ path = "src/main.rs"
 APP_NAME=Pakem
 APP_ENV=local
 APP_DEBUG=true
+APP_HOST=127.0.0.1
+APP_PORT=8000
 APP_URL=http://localhost:8000
+# Zona waktu: Asia/Jakarta (+07:00), Asia/Makassar (+08:00), Asia/Jayapura (+09:00), UTC, atau offset +07:00
 APP_TIMEZONE=Asia/Jakarta
 APP_LOCALE=id
 APP_KEY=pakem-super-secret-key-change-me-in-production
@@ -206,8 +209,12 @@ CACHE_DRIVER=moka
 QUEUE_CONNECTION=database
 BROADCAST_DRIVER=log
 
-# Session Configuration
+# Session & JWT Configuration
+# SESSION_LIFETIME: batas idle logout otomatis dalam menit (default: 120 menit)
+SESSION_LIFETIME=120
+SESSION_SECURE_COOKIE=false
 JWT_SECRET=pakem-jwt-secret-key-change-me-in-production
+JWT_TTL=86400
 
 # ──────────────────────────────────────────────────────────────────────────────
 "#,

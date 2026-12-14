@@ -221,9 +221,12 @@ impl Application {
     pub fn build_router(&self, state: AppState, session_store: PakemSessionStore) -> AxumRouter {
         let kernel = crate::http::kernel::HttpKernel::new();
 
+        let auth_cfg = crate::config::auth();
         let session_layer = SessionManagerLayer::new(session_store)
-            .with_secure(false) // Set to true in production with HTTPS
-            .with_expiry(Expiry::OnInactivity(Duration::minutes(5)));
+            .with_secure(auth_cfg.session_secure_cookie)
+            .with_expiry(Expiry::OnInactivity(Duration::minutes(
+                auth_cfg.session_lifetime_minutes,
+            )));
 
         let csrf_layer = CsrfLayer::new(csrf::config());
 
@@ -384,7 +387,7 @@ impl Application {
         }
     }
 
-    pub async fn serve(self, addr: &str) {
+    async fn prepare_router(self) -> AxumRouter {
         // ── 1. Inisialisasi Config & View Engine ───────────────────────────
         let _ = crate::config::init();
         let config = Arc::new(crate::core::config::ConfigManager::new());
@@ -624,12 +627,48 @@ impl Application {
         // ── 6a. Jalankan Task Scheduler ────────────────────────────────────
         // crate::app::console::kernel::run(state_arc.clone()).await;
 
-        // ── 7. Serve HTTP ──────────────────────────────────────────────────
-        println!("🌐 Listening on http://{}", addr);
-        let router = self.build_router((*state_arc).clone(), session_store);
-        let server = Server::new(addr.to_string());
+        self.build_router((*state_arc).clone(), session_store)
+    }
+
+    pub async fn serve(self, addr: &str) {
+        let bind_addr = resolve_bind_addr(addr);
+        println!("🌐 Listening on http://{}", bind_addr);
+        let router = self.prepare_router().await;
+        let server = Server::new(bind_addr);
         server.start(router).await;
     }
+
+    /// Jalankan aplikasi menggunakan `tokio::net::TcpListener` yang sudah di-bind (dipakai mode Desktop `wry`).
+    pub async fn serve_listener(self, listener: tokio::net::TcpListener) {
+        if let Ok(local) = listener.local_addr() {
+            println!("🌐 Listening on http://{}", local);
+        }
+        let router = self.prepare_router().await;
+        Server::start_listener(listener, router).await;
+    }
+}
+
+fn resolve_bind_addr(default_addr: &str) -> String {
+    let env_host = std::env::var("APP_HOST")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let env_port = std::env::var("APP_PORT")
+        .ok()
+        .and_then(|s| s.trim().parse::<u16>().ok());
+
+    if env_host.is_none() && env_port.is_none() {
+        return default_addr.to_string();
+    }
+
+    let (default_host, default_port) = default_addr
+        .rsplit_once(':')
+        .unwrap_or(("127.0.0.1", "8000"));
+    let host = env_host.unwrap_or_else(|| default_host.to_string());
+    let port = env_port
+        .map(|p| p.to_string())
+        .unwrap_or_else(|| default_port.to_string());
+    format!("{}:{}", host, port)
 }
 
 impl Default for Application {

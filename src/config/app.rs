@@ -1,4 +1,4 @@
-use super::{env_bool, env_str};
+use super::{env_bool, env_parse, env_str};
 
 /// Konfigurasi inti aplikasi (`APP_*`).
 #[derive(Debug, Clone)]
@@ -9,6 +9,10 @@ pub struct AppConfig {
     pub env: String,
     /// Mode debug (`APP_DEBUG`, default: `true` di non-production).
     pub debug: bool,
+    /// Host/IP bind server HTTP (`APP_HOST`, default: `"127.0.0.1"`).
+    pub host: String,
+    /// Port server HTTP (`APP_PORT`, default: `8000`).
+    pub port: u16,
     /// Base URL aplikasi (`APP_URL`, default: `"http://localhost:8000"`).
     pub url: String,
     /// Zona waktu aplikasi (`APP_TIMEZONE`, default: `"Asia/Jakarta"`).
@@ -28,6 +32,8 @@ impl AppConfig {
             name: env_str("APP_NAME", "Pakem"),
             env,
             debug: env_bool("APP_DEBUG", default_debug),
+            host: env_str("APP_HOST", "127.0.0.1"),
+            port: env_parse("APP_PORT", 8000),
             url: env_str("APP_URL", "http://localhost:8000"),
             timezone: env_str("APP_TIMEZONE", "Asia/Jakarta"),
             locale: env_str("APP_LOCALE", "id"),

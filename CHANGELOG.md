@@ -4,6 +4,22 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-14
+
+### ✨ Phase 10 — Helper Dasar (`pakem::helpers`), Buku Resep & Override Konfigurasi Server/Session
+- **Modul `pakem::helpers` (`src/helpers/`) & Ekspor `pakem::prelude::*`**:
+  - **`text` & `number`**: `digits`, `digits_to_int`, `first_number`, `pad_left`, `thousands`, `rupiah`, `terbilang`, `terbilang_rupiah`, `parse_decimal_id`, `parse_decimal`, `slug`, `limit` (aman emoji/UTF-8), dan `mask`.
+  - **`date`**: `parse_date` (ketat), `parse_datetime`, `date_iso` (longgar), `date_short`, `date_id`, `date_long`, `month_name`, `day_name`, `Zone` (`Wib`, `Wita`, `Wit`), `now_in`, dan `today`.
+  - **`collection::RowsExt`**: `max_number`, `next_number`, `pluck_str`, `pluck_int`, `sum_int`, `sum_decimal`, `group_by`, dan `key_by` berbasis nama kolom string tanpa closure.
+  - **`numbering::Number`**: Penomoran dokumen otomatis aman konkurensi berbasis `pakem_sequences` (sinkron dengan `#[transactional]`, reset scope tahunan/bulanan otomatis, `render_pattern`, `roman_month`).
+  - **`search::Search`**: Re-ekspor builder pencarian banyak kolom & `EXISTS` relasi (`where_search`) dari `pakem-orm 0.6.0`.
+- **Override Konfigurasi & Desktop Listener (`src/config/`, `src/core/application.rs`, `src/http/server.rs`)**:
+  - Menambahkan override `SESSION_LIFETIME` (default `120` menit), `SESSION_SECURE_COOKIE`, `APP_HOST`, dan `APP_PORT` (dipakai otomatis oleh `Application::serve` dan `canting serve --host/--port`).
+  - Menambahkan `Application::serve_listener` dan `Server::start_listener` untuk mode Desktop (`wry` + `tao`).
+  - Memperbaiki warning deprecation `GenericArray::as_slice` pada `src/http/middleware.rs`.
+- **Dokumentasi Dua Bahasa**:
+  - Menambahkan [Buku Resep Pakem (12 resep PHP/JS ↔ Pakem)](./docs/documentations/recipes.md) (teruji via `cargo test --doc`) serta [Kamus Rust & Cheat Sheet](./docs/documentations/kamus_dan_cheat_sheet.md) dalam bahasa Indonesia dan Inggris, serta tautan dari Modul 03 dan Modul 04.
+
 ## [1.7.0] - 2026-12-12
 
 ### ✨ Phase 9 — Konteks Ambient (`Ctx`), `IntoReply`, Clean Controller, Validasi & Dokumentasi

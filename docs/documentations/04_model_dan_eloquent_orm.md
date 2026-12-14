@@ -916,6 +916,16 @@ pub async fn avatar_image(req: Request) -> PakemResult {
 
 ---
 
+## Helper Query & Koleksi (Phase 10)
+
+Untuk pencarian banyak kolom yang aman dari wildcard dan injeksi SQL, penomoran dokumen aman konkurensi, serta agregasi `Vec<Row>` tanpa closure:
+- **`Search` & `where_search`**: `qb.where_search(Search::new(term).columns(["..."]).related(...))`
+- **`RowsExt`**: `rows.next_number("nomor_urut")`, `rows.pluck_str("kode")`, `rows.sum_decimal("nilai")`, `rows.group_by("kategori")`
+- **`Number`**: `Number::format("spj", "{seq:04}/SPJ/{bulan_romawi}/{tahun}").await?`
+- Selengkapnya lihat [Buku Resep Pakem](./recipes.md) dan [Kamus Rust & Cheat Sheet](./kamus_dan_cheat_sheet.md).
+
+---
+
 ### Navigasi Modul:
 
 - **Sebelumnya**: [Modul 03: Controller & Request](./03_controller_dan_request.md) 

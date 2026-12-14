@@ -204,7 +204,8 @@ pub fn verify_hmac_sha256(secret: &[u8], message: &[u8], signature_hex: &str) ->
         return false;
     }
 
-    expected.as_slice().ct_eq(sig_bytes.as_slice()).into()
+    let expected_bytes: &[u8] = &expected;
+    expected_bytes.ct_eq(sig_bytes.as_slice()).into()
 }
 
 /// Helper untuk parsing timestamp (mendukung UNIX timestamp seconds/millis dan ISO 8601 RFC3339).
