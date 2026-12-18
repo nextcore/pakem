@@ -20,9 +20,32 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-amber.svg" alt="License"></a>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/pakem-rs/pakem/1.x/resources/images/demo-polyglot-clone.gif" alt="Pakem Polyglot System Cloner Demo" width="880">
-</p>
+```bash
+# Pasang Canting CLI dari crates.io, buat proyek baru, dan jalankan server
+cargo install canting
+canting new toko_online
+cd toko_online && canting serve
+```
+
+<details>
+<summary>📁 Struktur Proyek Nyata Hasil <code>canting new toko_online</code></summary>
+
+```text
+toko_online/
+├── Cargo.toml          # pakem 1.9.0 modular + [profile.dev] ramping (~1,26 GB target/)
+├── .env                # Konfigurasi APP_KEY, DB_CONNECTION (sqlite/postgres/mysql/mssql)
+├── migrations/         # Skema SQL otomatis
+├── resources/views/    # Template Pure Native Blade (.blade.rs)
+└── src/
+    ├── main.rs         # Bootstrap Tokio + Axum + auto-discovery routes
+    └── app/
+        ├── controllers/
+        ├── models/     # #[derive(PakemModel)]
+        ├── requests/   # #[request] + #[rules]
+        └── services/   # #[service] + #[transactional]
+```
+
+</details>
 
 ---
 

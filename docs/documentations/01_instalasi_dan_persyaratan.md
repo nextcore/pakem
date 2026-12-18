@@ -8,7 +8,7 @@ Selamat datang di dokumentasi resmi **Pakem Framework**! Modul ini membahas semu
 
 Sebelum menggunakan Pakem, pastikan sistem komputer Anda telah terpasang:
 
-- **Rust Compiler & Cargo**: Versi **1.75+** (Stable).
+- **Rust Compiler & Cargo**: Versi **1.85+** (Stable, Rust Edition 2024).
   - Cek versi: `rustc --version` dan `cargo --version`
   - Panduan instalasi: [rustup.rs](https://rustup.rs)
 - **Database Engine** (Pilih salah satu atau beberapa sesuai kebutuhan):
@@ -25,7 +25,7 @@ Sebelum menggunakan Pakem, pastikan sistem komputer Anda telah terpasang:
 
 ## 2. Instalasi Pakem CLI (`canting`)
 
-Pakem dilengkapi dengan toolchain Command Line Interface (CLI) bawaan yang elegan dan canggih bernama `pakem`.
+Pakem dilengkapi dengan toolchain Command Line Interface (CLI) resmi bernama `canting`.
 
 ### Cara 1: Pasang Global via Crates.io
 ```bash
@@ -34,13 +34,13 @@ cargo install canting --force
 
 ### Cara 2: Pasang Langsung dari Repositori GitHub Resmi
 ```bash
-cargo install --git https://github.com/pakem-rs/framework.git canting --force
+cargo install --git https://github.com/pakem-rs/canting.git --force
 ```
 
 Setelah instalasi selesai, verifikasi dengan menjalankan:
 ```bash
-pakem --version
-pakem --help
+canting --version
+canting --help
 ```
 
 ### Cara 3: Auto-Upgrade Toolchain & Dependensi Proyek
