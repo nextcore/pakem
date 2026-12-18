@@ -2,7 +2,7 @@
 //!
 //! English: Strict/lenient date & datetime parsing and Indonesian date formatting.
 
-use chrono::{Datelike, FixedOffset, NaiveDate, NaiveDateTime, Utc, Weekday};
+use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveDateTime, Utc, Weekday};
 
 const DATE_FORMATS: [&str; 4] = ["%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%Y/%m/%d"];
 const DATETIME_FORMATS: [&str; 16] = [
@@ -222,6 +222,19 @@ pub fn today() -> NaiveDate {
     now_in(Zone::Wib).date()
 }
 
+/// Waktu saat ini dengan `FixedOffset` WIB (`UTC+07:00`) tanpa ketergantungan tzdata OS.
+///
+/// Aman digunakan pada container Docker minimal maupun Windows.
+pub fn now_wib() -> DateTime<FixedOffset> {
+    let offset = FixedOffset::east_opt(7 * 3600).expect("WIB offset +07:00 valid");
+    Utc::now().with_timezone(&offset)
+}
+
+/// Tanggal hari ini di zona WIB (`UTC+07:00`) menggunakan `FixedOffset`.
+pub fn today_wib() -> NaiveDate {
+    now_wib().date_naive()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -281,5 +294,7 @@ mod tests {
         assert_eq!((wita - wib).num_hours(), 1);
         assert_eq!((wit - wita).num_hours(), 1);
         assert_eq!(today(), wib.date());
+        assert_eq!(now_wib().offset().local_minus_utc(), 7 * 3600);
+        assert_eq!(today_wib(), now_wib().date_naive());
     }
 }

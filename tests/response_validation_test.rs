@@ -110,15 +110,16 @@ async fn app_error_not_found_and_validation_error_use_modern_envelope() {
 
     let (status, body) = read_json(test_app().oneshot(req).await.unwrap()).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body, json!({ "success": false, "error": "Item tidak ditemukan" }));
+    assert_eq!(body["success"], false);
+    assert_eq!(body["error"], "Item tidak ditemukan");
+    assert!(body["request_id"].as_str().is_some_and(|s| !s.is_empty()));
 
     let (val_status, val_body) =
         read_json(AppError::ValidationError("Input tidak valid".to_string()).into_response()).await;
     assert_eq!(val_status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(
-        val_body,
-        json!({ "success": false, "error": "Input tidak valid" })
-    );
+    assert_eq!(val_body["success"], false);
+    assert_eq!(val_body["error"], "Input tidak valid");
+    assert!(val_body["request_id"].as_str().is_some_and(|s| !s.is_empty()));
 }
 
 #[tokio::test]
@@ -130,23 +131,23 @@ async fn app_error_conversions_and_safe_database_masking() {
     let (s_forbid, b_forbid) =
         read_json(AppError::Forbidden("Dilarang".to_string()).into_response()).await;
     assert_eq!(s_forbid, StatusCode::FORBIDDEN);
-    assert_eq!(b_forbid, json!({ "success": false, "error": "Dilarang" }));
+    assert_eq!(b_forbid["success"], false);
+    assert_eq!(b_forbid["error"], "Dilarang");
+    assert!(b_forbid["request_id"].as_str().is_some_and(|s| !s.is_empty()));
 
     let (s_db, b_db) =
         read_json(AppError::from(sqlx::Error::RowNotFound).into_response()).await;
     assert_eq!(s_db, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(
-        b_db,
-        json!({ "success": false, "error": "Masalah koneksi database" })
-    );
+    assert_eq!(b_db["success"], false);
+    assert_eq!(b_db["error"], pakem::core::i18n::t("error.internal"));
+    assert!(b_db["request_id"].as_str().is_some_and(|s| !s.is_empty()));
 
     let (s_str, b_str) =
         read_json(AppError::from("Kesalahan bisnis".to_string()).into_response()).await;
     assert_eq!(s_str, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(
-        b_str,
-        json!({ "success": false, "error": "Kesalahan bisnis" })
-    );
+    assert_eq!(b_str["success"], false);
+    assert_eq!(b_str["error"], pakem::core::i18n::t("error.internal"));
+    assert!(b_str["request_id"].as_str().is_some_and(|s| !s.is_empty()));
 }
 
 #[tokio::test]

@@ -38,6 +38,13 @@ pub mod ai {
     pub use crate::core::ai::*;
 }
 
+#[cfg(feature = "upload")]
+pub mod upload;
+pub mod view_composer;
+
+#[cfg(feature = "jawa")]
+pub mod jawa;
+
 pub mod prelude {
     pub use crate::core::application::{Application, AppState};
     pub use crate::core::router::Router;
@@ -53,13 +60,14 @@ pub mod prelude {
     pub use crate::support::media::{data_url, sniff_mime, strip_ole_header};
     pub use crate::helpers::{
         date_id, date_iso, date_long, date_short, day_name, digits, digits_to_int, first_number,
-        limit, mask, month_name, now_in, pad_left, parse_date, parse_datetime, parse_decimal,
-        parse_decimal_id, render_pattern, roman_month, rupiah, slug, terbilang, terbilang_rupiah,
-        thousands, today, Number, NumberError, RowsExt, Search, SearchMode, Zone,
+        limit, mask, month_name, now_in, now_wib, pad_left, parse_date, parse_datetime,
+        parse_decimal, parse_decimal_id, render_pattern, resolve_publish_date, roman_month, rupiah,
+        slug, terbilang, terbilang_rupiah, thousands, today, today_wib, Number, NumberError,
+        PublishStatus, RowsExt, Search, SearchMode, Zone,
     };
     pub use crate::core::request::{ApiRequest, AppSession, ExtractDb, HttpResult, OptionalUser, PakemResult, Request, RequestLike};
     pub use crate::core::request_rules::{RequestValidationErrors, Rules};
-    pub use crate::core::filter_resource::{Applies, DateRange, JsonResourceValue, Page, PaginatorResourceExt, ResourcePage};
+    pub use crate::core::filter_resource::{Applies, DateRange, JsonResourceValue, ModelResourceExt, Page, PaginatorResourceExt, ResourcePage};
     pub use crate::core::runtime::{back, db, redirect, spawn, user, view, Ctx, CurrentUser, FromContext, FromRoute, IntoReply, PakemController, Policy, Reply, Routes};
     pub use crate::core::response::ApiResponse;
     pub use crate::core::validation::{ValidatedForm, ValidatedJson};
@@ -78,7 +86,11 @@ pub mod prelude {
     pub use crate::database::row::Row;
     pub use crate::database::model::{Model, IntoForeignKey};
     pub use crate::database::native::{batch_load_belongs_to, batch_load_has_many, IntoNativeBind, NativeQueryBuilder};
-    pub use crate::database::orm::{CursorPaginator, LengthAwarePaginator, OrmResult, QueryBuilder, RelationFilter};
+    pub use crate::database::orm::{
+        CursorPaginator, LengthAwarePaginator, OrmResult, PublishStats, QueryBuilder,
+        RelationFilter,
+    };
+    pub use crate::database::pivot::{find_or_create_by_names, PivotSync, SyncReport};
     pub use crate::database::typed::{Column, ColumnValue, Condition, Order};
     pub use crate::database::factory::{Factory, FactoryBuilder, HasFactory};
     pub use crate::database::faker::Faker;
@@ -86,9 +98,12 @@ pub mod prelude {
     pub use crate::database::observer::{AutoSlug, AutoHash, ModelLifecycle, Observer};
     pub use crate::database::seeder::{Seeder, DatabaseSeeder, SeederRegistry, call_seeder};
     pub use pakem_orm::{belongs_to, belongs_to_many, has_many, has_one};
-    pub use crate::core::service_tx::{current_tx, table};
+    pub use crate::core::service_tx::{current_tx, table, tx_on_commit, tx_on_rollback, TxHook};
     pub use crate::core::middleware_provider::{App, MiddlewareNext};
-    pub use pakem_derive::{audit, authorize, can, controller, delete, filter, get, label, middleware, pakem_form, patch, post, provider, put, repository, request, rules, service, transactional, PakemModel, Resource};
+    pub use pakem_derive::{audit, authorize, can, controller, delete, filter, get, label, middleware, pakem_form, patch, post, provider, public, put, repository, request, rules, service, transactional, view_composer, PakemModel, Resource};
+    #[cfg(feature = "upload")]
+    pub use crate::upload::{storage_delete_after_commit, store_image_to_root, Upload, UploadConfig};
+    pub use crate::view_composer::{boot_view_composers, clear_composer_cache, register_composer};
     // financial & enterprise types
     pub use uuid::Uuid;
     pub use rust_decimal::Decimal;
@@ -98,7 +113,9 @@ pub mod prelude {
     pub use crate::http::middleware;
     // background queue jobs
     pub use crate::core::queue::{Job, Dispatchable, QueueManager, JobRegistry};
-    pub use crate::core::auth::{Auth, AuthUser, HasRolesAndPermissions, Hash};
+    pub use crate::core::auth::{Auth, AuthUser, HasRolesAndPermissions, Hash, UserId};
+    #[cfg(feature = "blade")]
+    pub use pakem_blade::{IntoSafeHtml, SafeHtml};
     pub use crate::core::security::{BruteForceGuard, SandiAN, LegacyAuthAdapter, PasswordHashDialect};
     pub use crate::core::sandbox::{PakemPluginManager, WasmPlugin, PluginHook, PluginStats, PluginMetricsTracker};
     pub use crate::core::tinker::{Tinker, TinkerEvaluator, TinkerResult, TinkerFormatter};
@@ -146,6 +163,9 @@ pub mod __private {
         try_current_ctx, Ctx, FromContext, FromRoute, HttpMethod, IntoReply, PakemController,
         Policy, Reply, ResponseMode, RouteSet, Routes,
     };
+    #[cfg(feature = "upload")]
+    pub use crate::upload::parse_multipart_from_ctx;
+    pub use crate::view_composer::{ComposerFut, ViewComposerEntry};
     pub use crate::database;
     pub use async_trait;
     pub use inventory;

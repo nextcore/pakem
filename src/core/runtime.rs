@@ -50,6 +50,7 @@ struct CtxInner {
     session: Option<Session>,
     csrf_token: Option<CsrfToken>,
     user: OnceCell<Option<AuthUser>>,
+    composer_memo: Mutex<HashMap<&'static str, Arc<serde_json::Value>>>,
     mode: ResponseMode,
 }
 
@@ -79,8 +80,21 @@ impl Ctx {
             session,
             csrf_token,
             user: OnceCell::new(),
+            composer_memo: Mutex::new(HashMap::new()),
             mode,
         }))
+    }
+
+    /// Ambil hasil `#[view_composer]` yang sudah di-memoize untuk request ini.
+    pub(crate) async fn get_memoized_composer(&self, id: &'static str) -> Option<Arc<serde_json::Value>> {
+        let map = self.0.composer_memo.lock().await;
+        map.get(id).cloned()
+    }
+
+    /// Simpan hasil `#[view_composer]` ke memoization per-request.
+    pub(crate) async fn set_memoized_composer(&self, id: &'static str, val: Arc<serde_json::Value>) {
+        let mut map = self.0.composer_memo.lock().await;
+        map.insert(id, val);
     }
 
     /// Buat [`Ctx`] minimal untuk kebutuhan pengujian unit/service tanpa server HTTP.
@@ -160,18 +174,34 @@ impl Ctx {
 
     /// Ambil pengguna terautentikasi secara lazy (dari extension middleware atau session).
     pub async fn user(&self) -> Option<AuthUser> {
+        let req_id = self
+            .0
+            .parts
+            .headers
+            .get("x-request-id")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("-")
+            .to_string();
         self.0
             .user
             .get_or_init(|| async {
-                if let Some(u) = self.0.parts.extensions.get::<AuthUser>().cloned() {
-                    return Some(u);
-                }
-                if self.0.parts.headers.contains_key(header::COOKIE) {
+                let candidate = if let Some(u) = self.0.parts.extensions.get::<AuthUser>().cloned() {
+                    Some(u)
+                } else if self.0.parts.headers.contains_key(header::COOKIE) {
                     if let Some(ref session) = self.0.session {
-                        return session.get::<AuthUser>("user").await.unwrap_or_default();
+                        session.get::<AuthUser>("user").await.unwrap_or_default()
+                    } else {
+                        None
                     }
+                } else {
+                    None
+                };
+                match candidate {
+                    Some(u) if crate::core::auth::parse_sub_strict(&u.sub, &req_id).is_ok() => {
+                        Some(u)
+                    }
+                    _ => None,
                 }
-                None
             })
             .await
             .clone()
@@ -518,6 +548,9 @@ impl AmbientViewBuilder {
     pub async fn render(self) -> Reply {
         let ctx = try_current_ctx()?;
         let mut context = BladeContext::new();
+        for (var_name, arc_val) in crate::view_composer::resolve_for_template(&ctx, &self.template).await? {
+            context.insert(var_name, arc_val.as_ref());
+        }
         for (k, v) in self.data {
             context.insert(&k, v);
         }
@@ -561,8 +594,18 @@ impl AmbientRedirect {
         self
     }
 
+    pub fn success(mut self, msg: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        self.inner = self.inner.success(msg);
+        self
+    }
+
     pub fn with_error(mut self, msg: impl Into<String>) -> Self {
         self.inner = self.inner.with_error(msg.into());
+        self
+    }
+
+    pub fn error(mut self, msg: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        self.inner = self.inner.error(msg);
         self
     }
 
@@ -922,25 +965,45 @@ where
             session: ctx.0.session.clone(),
             csrf_token: ctx.0.csrf_token.clone(),
             user: OnceCell::new(),
+            composer_memo: Mutex::new(HashMap::new()),
             mode,
         }));
         ctx = cloned;
     }
 
+    let request_id = ctx
+        .0
+        .parts
+        .headers
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(crate::core::error::generate_request_id);
+    let route_label = ctx.0.parts.uri.path().to_string();
+
     let result = AMBIENT_CTX.scope(ctx.clone(), f(ctx)).await;
     match result {
         Ok(mut resp) => {
             if default_status == 204 {
-                return StatusCode::NO_CONTENT.into_response();
+                let mut no_content = StatusCode::NO_CONTENT.into_response();
+                if let Ok(hv) = axum::http::HeaderValue::from_str(&request_id) {
+                    no_content.headers_mut().insert("X-Request-Id", hv);
+                }
+                return no_content;
             }
             if default_status != 200 && resp.status() == StatusCode::OK {
                 if let Ok(code) = StatusCode::from_u16(default_status) {
                     *resp.status_mut() = code;
                 }
             }
+            if let Ok(hv) = axum::http::HeaderValue::from_str(&request_id) {
+                resp.headers_mut().insert("X-Request-Id", hv);
+            }
             resp
         }
-        Err(err) => err.into_response(),
+        Err(err) => err.into_response_with_context(&route_label, &request_id),
     }
 }
 

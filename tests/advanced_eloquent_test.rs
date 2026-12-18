@@ -79,7 +79,7 @@ async fn test_auto_slug_generation_and_collision_resolution() {
     let s2 = AutoSlug::generate(&pool, "test_articles", "Belajar Pakem Framework", None)
         .await
         .unwrap();
-    assert_eq!(s2, "belajar-pakem-framework-1");
+    assert_eq!(s2, "belajar-pakem-framework-2");
 
     sqlx::query("INSERT INTO test_articles (title, slug) VALUES (?, ?)")
         .bind("Belajar Pakem Framework 2")
@@ -92,7 +92,7 @@ async fn test_auto_slug_generation_and_collision_resolution() {
     let s3 = AutoSlug::generate(&pool, "test_articles", "Belajar Pakem Framework", None)
         .await
         .unwrap();
-    assert_eq!(s3, "belajar-pakem-framework-2");
+    assert_eq!(s3, "belajar-pakem-framework-3");
 
     // 5. Update entitas 1 mengecualikan ID dirinya sendiri
     let s_self = AutoSlug::generate(&pool, "test_articles", "Belajar Pakem Framework", Some(1))

@@ -201,3 +201,12 @@ impl<M> PaginatorResourceExt<M> for LengthAwarePaginator<M> {
         }
     }
 }
+
+/// Ekstensi untuk memetakan satu instance [`Model`] langsung menjadi `Resource` (`model.resource::<PostResource>()`).
+pub trait ModelResourceExt: Sized {
+    fn resource<R: From<Self> + JsonResourceValue>(self) -> R {
+        R::from(self)
+    }
+}
+
+impl<M: Model> ModelResourceExt for M {}

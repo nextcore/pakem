@@ -82,9 +82,21 @@ impl Redirect {
         self
     }
 
+    /// Menambahkan pesan sukses (alias fluen dengan `Cow<'static, str>`).
+    pub fn success(mut self, msg: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        self.flash_success = Some(msg.into().into_owned());
+        self
+    }
+
     /// Menambahkan pesan error
     pub fn with_error(mut self, message: impl AsRef<str>) -> Self {
         self.flash_error = Some(message.as_ref().to_string());
+        self
+    }
+
+    /// Menambahkan pesan error (alias fluen dengan `Cow<'static, str>`).
+    pub fn error(mut self, msg: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        self.flash_error = Some(msg.into().into_owned());
         self
     }
 
@@ -198,9 +210,21 @@ impl BoundRedirect {
         self
     }
 
+    /// Menambahkan pesan sukses (alias fluen dengan `Cow<'static, str>`).
+    pub fn success(mut self, msg: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        self.redirect = self.redirect.success(msg);
+        self
+    }
+
     /// Menambahkan pesan error
     pub fn with_error(mut self, message: impl AsRef<str>) -> Self {
         self.redirect = self.redirect.with_error(message);
+        self
+    }
+
+    /// Menambahkan pesan error (alias fluen dengan `Cow<'static, str>`).
+    pub fn error(mut self, msg: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        self.redirect = self.redirect.error(msg);
         self
     }
 

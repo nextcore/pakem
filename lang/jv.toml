@@ -1,0 +1,10 @@
+# Katalog pesan compile-time Pakem (Basa Jawa)
+# CATATAN PENTING: Register ngoko/krama WAJIB ditulis dan ditinjau langsung
+# oleh penutur asli Bahasa Jawa (JANGAN gunakan terjemahan mesin).
+
+"publish.draft" = "Draf"
+"publish.published" = "Wis Metu"
+"publish.scheduled" = "Dijadwalake"
+"flash.saved" = "Data wis kasimpen."
+"flash.updated" = "Data wis dianyari."
+"flash.deleted" = "Data wis kabusak."

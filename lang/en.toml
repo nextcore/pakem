@@ -1,0 +1,10 @@
+# Pakem compile-time message catalog (English)
+
+"publish.draft" = "Draft"
+"publish.published" = "Published"
+"publish.scheduled" = "Scheduled"
+"publish.invalid_action" = "Invalid publish action; use 'draft' or 'publish'"
+"flash.saved" = "Record saved successfully."
+"flash.updated" = "Record updated successfully."
+"flash.deleted" = "Record deleted successfully."
+"error.internal" = "An internal server error occurred. Please try again."

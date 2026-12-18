@@ -200,7 +200,9 @@ async fn end_to_end_crud_dogfooding_api_and_blade_without_dollar() {
         .unwrap();
     let (s_nf, b_nf) = read_json(router.clone().oneshot(nf_req).await.unwrap()).await;
     assert_eq!(s_nf, StatusCode::NOT_FOUND);
-    assert_eq!(b_nf, json!({ "success": false, "error": "Produk tidak ditemukan" }));
+    assert_eq!(b_nf["success"], false);
+    assert_eq!(b_nf["error"], "Produk tidak ditemukan");
+    assert!(b_nf["request_id"].as_str().is_some_and(|s| !s.is_empty()));
 
     // 5. Web Blade view rendered WITHOUT `$`
     let web_req = HttpRequest::builder()

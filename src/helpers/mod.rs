@@ -6,16 +6,18 @@ pub mod collection;
 pub mod date;
 pub mod number;
 pub mod numbering;
+pub mod publish;
 pub mod search;
 pub mod text;
 
 pub use collection::RowsExt;
 pub use numbering::{render_pattern, roman_month, scope_from_pattern, Number, NumberError};
+pub use publish::{resolve_publish_date, PublishStatus};
 pub use search::{Search, SearchMode};
 
 pub use date::{
-    date_id, date_iso, date_long, date_short, day_name, month_name, now_in, parse_date,
-    parse_datetime, today, Zone,
+    date_id, date_iso, date_long, date_short, day_name, month_name, now_in, now_wib, parse_date,
+    parse_datetime, today, today_wib, Zone,
 };
 pub use number::{
     digits_to_int, parse_decimal, parse_decimal_id, rupiah, terbilang, terbilang_rupiah, thousands,

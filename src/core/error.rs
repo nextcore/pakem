@@ -36,6 +36,9 @@ pub enum AppError {
     #[error("Bad Request: {0}")]
     BadRequest(String),
 
+    #[error("Payload terlalu besar: {0}")]
+    PayloadTooLarge(String),
+
     #[error("{0}")]
     Generic(String),
 
@@ -49,14 +52,25 @@ pub enum AppError {
     InternalServerError,
 }
 
-impl IntoResponse for AppError {
-    fn into_response(self) -> Response {
-        match self {
+/// Hasilkan `request_id` ringkas untuk korelasi log dan respons error HTTP.
+pub fn generate_request_id() -> String {
+    let raw = uuid::Uuid::new_v4().simple().to_string();
+    raw[..12].to_string()
+}
+
+impl AppError {
+    /// Konversi `AppError` menjadi `Response` ter-sanitasi dengan konteks `route` dan `request_id`.
+    ///
+    /// Error database dan internal server dicatat penuh ke `tracing::error!` namun tidak pernah
+    /// membocorkan teks SQL, nama tabel, atau stack trace ke klien HTTP.
+    pub fn into_response_with_context(self, route: &str, request_id: &str) -> Response {
+        let mut resp = match self {
             AppError::ValidationFields { message, errors } => {
                 let body = Json(json!({
                     "success": false,
                     "message": message,
-                    "errors": errors
+                    "errors": errors,
+                    "request_id": request_id
                 }));
                 (StatusCode::UNPROCESSABLE_ENTITY, body).into_response()
             }
@@ -64,7 +78,8 @@ impl IntoResponse for AppError {
                 let body = Json(json!({
                     "success": false,
                     "message": message,
-                    "errors": errors
+                    "errors": errors,
+                    "request_id": request_id
                 }));
                 (StatusCode::UNPROCESSABLE_ENTITY, body).into_response()
             }
@@ -75,8 +90,12 @@ impl IntoResponse for AppError {
                 let (status, message) = match other {
                     AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
                     AppError::DatabaseError(e) => {
-                        // Sembunyikan detail teknis di log, tampilkan pesan umum di response
-                        tracing::error!("Database Error: {:?}", e);
+                        tracing::error!(
+                            request_id = %request_id,
+                            route = %route,
+                            error = ?e,
+                            "Database error caught at boundary"
+                        );
                         if matches!(e, sqlx::Error::PoolTimedOut) {
                             (
                                 StatusCode::SERVICE_UNAVAILABLE,
@@ -85,15 +104,24 @@ impl IntoResponse for AppError {
                         } else {
                             (
                                 StatusCode::INTERNAL_SERVER_ERROR,
-                                "Masalah koneksi database".to_string(),
+                                crate::core::i18n::t("error.internal").to_string(),
                             )
                         }
                     }
                     AppError::ValidationError(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg),
                     AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg),
+                    AppError::PayloadTooLarge(msg) => (StatusCode::PAYLOAD_TOO_LARGE, msg),
                     AppError::Generic(msg) => {
-                        tracing::error!("Application Generic Error: {}", msg);
-                        (StatusCode::INTERNAL_SERVER_ERROR, msg)
+                        tracing::error!(
+                            request_id = %request_id,
+                            route = %route,
+                            error = %msg,
+                            "Application generic error caught at boundary"
+                        );
+                        (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            crate::core::i18n::t("error.internal").to_string(),
+                        )
                     }
                     AppError::Unauthorized => (
                         StatusCode::UNAUTHORIZED,
@@ -101,10 +129,14 @@ impl IntoResponse for AppError {
                     ),
                     AppError::Forbidden(msg) => (StatusCode::FORBIDDEN, msg),
                     AppError::InternalServerError => {
-                        tracing::error!("Internal Server Error");
+                        tracing::error!(
+                            request_id = %request_id,
+                            route = %route,
+                            "Internal server error caught at boundary"
+                        );
                         (
                             StatusCode::INTERNAL_SERVER_ERROR,
-                            "Kesalahan internal server".to_string(),
+                            crate::core::i18n::t("error.internal").to_string(),
                         )
                     }
                     AppError::ValidationFields { .. }
@@ -114,12 +146,25 @@ impl IntoResponse for AppError {
 
                 let body = Json(json!({
                     "success": false,
-                    "error": message
+                    "error": message,
+                    "request_id": request_id
                 }));
 
                 (status, body).into_response()
             }
+        };
+
+        if let Ok(hv) = axum::http::HeaderValue::from_str(request_id) {
+            resp.headers_mut().insert("X-Request-Id", hv);
         }
+        resp
+    }
+}
+
+impl IntoResponse for AppError {
+    fn into_response(self) -> Response {
+        let req_id = generate_request_id();
+        self.into_response_with_context("-", &req_id)
     }
 }
 

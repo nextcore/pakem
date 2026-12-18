@@ -30,6 +30,52 @@ impl Hash {
     }
 }
 
+/// ID pengguna terverifikasi bertipe ketat (`Copy` newtype).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct UserId(pub i64);
+
+impl UserId {
+    #[inline]
+    pub const fn get(self) -> i64 {
+        self.0
+    }
+}
+
+impl std::fmt::Display for UserId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl From<UserId> for i64 {
+    fn from(id: UserId) -> Self {
+        id.0
+    }
+}
+
+/// Parse claim `sub` secara ketat menjadi [`UserId`].
+///
+/// Menolak string kosong, non-numerik, atau `<= 0` dengan `401 Unauthorized` serta
+/// log terstruktur `tracing::warn!` (tidak pernah fallback ke `1` atau `0`).
+pub fn parse_sub_strict(sub: &str, request_id: &str) -> Result<UserId, crate::core::error::AppError> {
+    let trimmed = sub.trim();
+    if trimmed.is_empty() {
+        tracing::warn!(request_id = %request_id, "Claim 'sub' kosong saat validasi autentikasi");
+        return Err(crate::core::error::AppError::Unauthorized);
+    }
+    match trimmed.parse::<i64>() {
+        Ok(id) if id > 0 => Ok(UserId(id)),
+        _ => {
+            tracing::warn!(
+                request_id = %request_id,
+                sub = %trimmed,
+                "Claim 'sub' tidak valid atau non-numerik; menolak dengan 401"
+            );
+            Err(crate::core::error::AppError::Unauthorized)
+        }
+    }
+}
+
 /// AuthUser — Representasi pengguna yang terautentikasi.
 /// Berfungsi sebagai Model data JWT sekaligus Custom Extractor (Dependency Injection).
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -88,6 +134,11 @@ impl AuthUser {
         self.sub.parse::<i64>().unwrap_or(0)
     }
 
+    /// Ambil [`UserId`] terverifikasi secara ketat dari claim `sub` (menolak `sub` invalid dengan 401).
+    pub fn user_id(&self) -> Result<UserId, crate::core::error::AppError> {
+        parse_sub_strict(&self.sub, "-")
+    }
+
     /// Ambil nama tampilan pengguna. Jika nama kosong, gunakan bagian awal email.
     pub fn display_name(&self) -> &str {
         if !self.name.is_empty() {
@@ -117,11 +168,18 @@ where
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         // Ambil dari extension yang sudah disuntikkan oleh middleware auth
-        parts
+        let req_id = parts
+            .headers
+            .get("x-request-id")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("-");
+        let user = parts
             .extensions
             .get::<Self>()
             .cloned()
-            .ok_or(crate::core::error::AppError::Unauthorized)
+            .ok_or(crate::core::error::AppError::Unauthorized)?;
+        parse_sub_strict(&user.sub, req_id)?;
+        Ok(user)
     }
 }
 

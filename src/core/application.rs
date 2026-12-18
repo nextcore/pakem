@@ -361,6 +361,9 @@ impl Application {
         #[cfg(feature = "monitor")]
         let router = router.layer(from_fn(crate::core::monitor::dashboard::waf_middleware));
 
+        #[cfg(debug_assertions)]
+        let router = router.layer(from_fn(dev_query_telemetry_middleware));
+
         let cors_cfg = crate::config::cors();
         if cors_cfg.is_active() {
             use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, CorsLayer};
@@ -675,6 +678,24 @@ impl Default for Application {
     fn default() -> Self {
         Self::new()
     }
+}
+
+#[cfg(debug_assertions)]
+async fn dev_query_telemetry_middleware(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let (mut resp, telemetry) =
+        crate::database::ambient::scope_query_telemetry(next.run(req)).await;
+    let headers = resp.headers_mut();
+    if let Ok(val) = axum::http::HeaderValue::from_str(&telemetry.query_count.to_string()) {
+        headers.insert("X-Pakem-Queries", val);
+    }
+    let ms = telemetry.total_duration.as_secs_f64() * 1000.0;
+    if let Ok(val) = axum::http::HeaderValue::from_str(&format!("{ms:.2}")) {
+        headers.insert("X-Pakem-Query-Ms", val);
+    }
+    resp
 }
 
 // ─── Middleware: db_guard ─────────────────────────────────────────────────────

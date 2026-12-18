@@ -33,6 +33,11 @@ pub trait StorageDriver: Send + Sync {
 
     /// Dapatkan URL sementara bertanda tangan (Presigned URL) dengan batas waktu kedaluwarsa (TTL).
     fn temporary_url(&self, path: &str, ttl: Duration) -> Result<String, String>;
+
+    /// Root direktori lokal jika driver berbasis filesystem lokal.
+    fn local_root(&self) -> Option<&std::path::Path> {
+        None
+    }
 }
 
 /// Storage Manager (Facade) untuk mengelola berbagai disk penyimpanan.

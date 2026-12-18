@@ -4,6 +4,20 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-19
+
+### 🚀 Phase 10b — Pure Core, `pakem::jawa`, `TxScope`, `strict-auth`, `UserId`, Streaming `Upload` & `#[view_composer]`
+- **Wave 1 (Pure Core, Waktu WIB, `pakem::jawa`, Flash & Compile-Time i18n)**:
+  - Menambahkan `PublishStatus` (`Draft`, `Published`, `Scheduled`) & `resolve_publish_date` (`src/helpers/publish.rs`), `now_wib()` & `today_wib()` berbasis `FixedOffset +07:00` (`src/helpers/date.rs`), modul zero-alloc `pakem::jawa` (`PASARAN`, `pasaran`, `Weton`, `weton`, feature `jawa`), helper `.success()`/`.error()` berbasis `Cow<'static, str>` pada redirect, serta katalog i18n compile-time (`lang/id.toml`, `lang/jv.toml`, `lang/en.toml`, `build.rs`, `pakem::core::i18n::t`).
+- **Wave 2 (`TxScope`, `PivotSync`, `agg_counts` & Dev Telemetry)**:
+  - Menghubungkan `run_transactional` ke `pakem_orm::ambient` (`tx_on_commit`, `tx_on_rollback`), re-ekspor `PivotSync`/`PublishStats`/`find_or_create_by_names`, serta menambahkan `dev_query_telemetry_middleware` (`X-Pakem-Queries`, `X-Pakem-Query-Ms` di mode debug).
+- **Wave 3 (`UserId`, `strict-auth`, `SafeHtml`, Error Boundary & Single Resource)**:
+  - Menambahkan `UserId(pub i64)` (`Copy`) dan `parse_sub_strict` yang menolak `sub` kosong/non-numerik dengan `401 Unauthorized` + `tracing::warn!`.
+  - Menambahkan `AppError::into_response_with_context` (sanitized message + `X-Request-Id` + log terstruktur `tracing::error!`), feature `sanitize` & `strict-auth`, serta `ModelResourceExt::resource::<T>()`.
+- **Wave 4 (Streaming `Upload` & `#[view_composer]`)**:
+  - Menambahkan `pakem::upload` (feature `upload = ["storage", "multipart"]`) dengan `stream_multipart` via `field.chunk().await`, magic-byte sniffing, `TempUploadGuard` (`spawn_blocking` drop), validasi prefix/traversal, promosi atomik `<uuidv7>.<ext>` + `tx_on_rollback`, serta `storage_delete_after_commit`.
+  - Menambahkan `pakem::view_composer` dengan `CompiledGlob` saat `boot()`, memoization per-request di `Ctx`, cache TTL opsional berbasis `Arc<Value>`, dan propagasi error.
+
 ## [1.8.0] - 2026-12-14
 
 ### ✨ Phase 10 — Helper Dasar (`pakem::helpers`), Buku Resep & Override Konfigurasi Server/Session

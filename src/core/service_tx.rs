@@ -3,28 +3,13 @@
 use crate::core::error::AppError;
 use crate::core::runtime::{db, try_current_ctx};
 use crate::database::audit::Audit;
-use crate::database::transaction::{TableQueryBuilder, Transaction};
+use crate::database::transaction::TableQueryBuilder;
 use axum::extract::ConnectInfo;
-use futures::FutureExt;
 use serde_json::{Map, Value};
 use std::future::Future;
 use std::net::SocketAddr;
-use std::panic::AssertUnwindSafe;
 
-#[derive(Clone)]
-struct ActiveTx {
-    tx: Transaction,
-    depth: usize,
-}
-
-tokio::task_local! {
-    static AMBIENT_TX: ActiveTx;
-}
-
-/// Kembalikan transaksi ambient aktif jika sedang berada di dalam `#[transactional]`.
-pub fn current_tx() -> Option<Transaction> {
-    AMBIENT_TX.try_with(|a| a.tx.clone()).ok()
-}
+pub use crate::database::ambient::{TxHook, current_tx, tx_on_commit, tx_on_rollback};
 
 /// Akses query builder tabel di dalam transaksi ambient aktif, atau mulai transaksi dari `db()`.
 pub async fn table(name: &'static str) -> Result<TableQueryBuilder, AppError> {
@@ -38,68 +23,15 @@ pub async fn table(name: &'static str) -> Result<TableQueryBuilder, AppError> {
 
 /// Jalankan blok async di dalam transaksi ambient (`#[transactional]`).
 ///
-/// - `Ok(v)` -> commit (atau lanjutkan ke transaksi luar jika bersarang).
-/// - `Err(e)` atau panic -> rollback (atau `ROLLBACK TO SAVEPOINT` jika bersarang).
+/// - `Ok(v)` -> commit (atau lanjutkan ke transaksi luar jika bersarang) dan jalankan `tx_on_commit` FIFO.
+/// - `Err(e)` atau panic -> rollback (atau `ROLLBACK TO SAVEPOINT` jika bersarang) dan jalankan `tx_on_rollback` LIFO.
 pub async fn run_transactional<T, F, Fut>(f: F) -> Result<T, AppError>
 where
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<T, AppError>>,
 {
-    if let Ok(active) = AMBIENT_TX.try_with(Clone::clone) {
-        let next_depth = active.depth + 1;
-        let sp_name = format!("pakem_{}", next_depth);
-        active.tx.savepoint(&sp_name).await?;
-
-        let scoped = AssertUnwindSafe(AMBIENT_TX.scope(
-            ActiveTx {
-                tx: active.tx.clone(),
-                depth: next_depth,
-            },
-            f(),
-        ))
-        .catch_unwind()
-        .await;
-
-        match scoped {
-            Ok(Ok(val)) => Ok(val),
-            Ok(Err(err)) => {
-                let _ = active.tx.rollback_to(&sp_name).await;
-                Err(err)
-            }
-            Err(payload) => {
-                let _ = active.tx.rollback_to(&sp_name).await;
-                std::panic::resume_unwind(payload);
-            }
-        }
-    } else {
-        let pool = db()?;
-        let tx = pool.begin_transaction().await?;
-
-        let scoped = AssertUnwindSafe(AMBIENT_TX.scope(
-            ActiveTx {
-                tx: tx.clone(),
-                depth: 0,
-            },
-            f(),
-        ))
-        .catch_unwind()
-        .await;
-
-        match scoped {
-            Ok(Ok(val)) => {
-                tx.commit().await?;
-                Ok(val)
-            }
-            Ok(Err(err)) => {
-                let _ = tx.rollback().await;
-                Err(err)
-            }
-            Err(payload) => {
-                let _ = tx.rollback().await;
-                std::panic::resume_unwind(payload);
-            }
-        }
-    }
+    let pool = db()?;
+    crate::database::ambient::run_transactional_on(&pool, f).await
 }
 
 /// Ambil IP klien dari sumber tepercaya (`ConnectInfo<SocketAddr>` di `parts.extensions`),

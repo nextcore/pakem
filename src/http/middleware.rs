@@ -268,6 +268,15 @@ pub async fn api_secure_guard(mut req: Request, next: Next) -> Response {
         Err(e) => return unauthorized_json(&format!("Token JWT tidak valid atau expired: {}", e)),
     };
 
+    let req_id = req
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("-");
+    if crate::core::auth::parse_sub_strict(&user.sub, req_id).is_err() {
+        return unauthorized_json("Identitas subjek token tidak valid.");
+    }
+
     if let Err(e) = validate_required_headers(&req, &["X-Signature", "X-Token-Pairing"]) {
         return unauthorized_json(&e);
     }
@@ -290,6 +299,15 @@ pub async fn web_auth_required(
     match token {
         Some(t) => match crate::http::auth::validate_token(&t) {
             Ok(user) => {
+                let req_id = req
+                    .headers()
+                    .get("x-request-id")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("-");
+                if crate::core::auth::parse_sub_strict(&user.sub, req_id).is_err() {
+                    flash.error("Sesi tidak valid. Silakan login kembali.").await;
+                    return Redirect::to("/auth/login").into_response();
+                }
                 req.extensions_mut().insert(user);
                 next.run(req).await
             }

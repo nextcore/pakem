@@ -1,0 +1,10 @@
+# Katalog pesan compile-time Pakem (Bahasa Indonesia - default fallback)
+
+"publish.draft" = "Draf"
+"publish.published" = "Terbit"
+"publish.scheduled" = "Terjadwal"
+"publish.invalid_action" = "Aksi publikasi tidak valid; gunakan 'draft' atau 'publish'"
+"flash.saved" = "Data berhasil disimpan."
+"flash.updated" = "Data berhasil diperbarui."
+"flash.deleted" = "Data berhasil dihapus."
+"error.internal" = "Terjadi kesalahan pada server. Silakan coba lagi."

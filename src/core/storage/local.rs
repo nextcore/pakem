@@ -18,6 +18,11 @@ impl LocalStorage {
         }
     }
 
+    /// Kembalikan root directory penyimpanan lokal.
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
     /// Memastikan path yang diminta aman dan berada di dalam root directory (anti directory traversal).
     fn safe_path(&self, path: &str) -> Result<PathBuf, String> {
         let clean = path.trim_start_matches('/').trim_start_matches('\\');
@@ -82,5 +87,9 @@ impl StorageDriver for LocalStorage {
     fn temporary_url(&self, path: &str, _ttl: Duration) -> Result<String, String> {
         // Untuk disk lokal, kembalikan URL standar atau route aman
         Ok(self.url(path))
+    }
+
+    fn local_root(&self) -> Option<&std::path::Path> {
+        Some(self.root())
     }
 }
