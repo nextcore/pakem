@@ -4,6 +4,14 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-20
+
+### 🐛 Perbaikan Issue #26 & #27
+- **Preservasi Context Key Controller di `render_with_session` (`src/core/view.rs`, closes #26)**:
+  - Menggunakan pola *insert-if-absent* (`insert_default`) untuk `locale`, `email`, `user_id`, `role`, `is_admin`, `user_name`, dan `auth_user` agar nilai yang dikirim controller via `.with(...)` tidak tertimpa oleh session.
+- **Aktifkan `pakem-blade/sanitize` di Feature `blade` (`Cargo.toml`, closes #27)**:
+  - Memastikan `SafeHtml::clean(...)` dan `{!! htmlspecialchars_decode(...) !!}` langsung merender HTML aman secara bawaan pada seluruh proyek `pakem` (termasuk starter `canting new`).
+
 ## [1.9.0] - 2026-12-19
 
 ### 🚀 Phase 10b — Pure Core, `pakem::jawa`, `TxScope`, `strict-auth`, `UserId`, Streaming `Upload` & `#[view_composer]`

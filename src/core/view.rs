@@ -82,24 +82,34 @@ impl ViewEngine {
         session: &tower_sessions::Session,
         locale: Option<String>,
     ) -> String {
-        // 0. Inject Locale
-        let current_locale = locale.unwrap_or_else(|| "en".to_string());
-        context.insert("locale", &current_locale);
+        fn insert_default<T: serde::Serialize>(ctx: &mut BladeContext, key: &str, val: T) {
+            if !ctx.contains_key(key) {
+                ctx.insert(key, val);
+            }
+        }
 
-        // 0. Inject User Info if logged in
+        // 0. Inject Locale (insert-if-absent agar override controller tidak tertimpa)
+        let current_locale = locale.unwrap_or_else(|| "en".to_string());
+        insert_default(&mut context, "locale", &current_locale);
+
+        // 0. Inject User Info if logged in (insert-if-absent agar .with("user_name", ...) dsb. tetap dipakai)
         if let Ok(Some(user)) = session.get::<crate::core::auth::AuthUser>("user").await {
-            context.insert("email", &user.email);
-            context.insert("user_id", &user.sub);
-            context.insert("role", &user.role);
-            context.insert("is_admin", user.has_role("admin"));
-            context.insert("user_name", if user.name.is_empty() { &user.email } else { &user.name });
-            context.insert("auth_user", &user);
+            insert_default(&mut context, "email", &user.email);
+            insert_default(&mut context, "user_id", &user.sub);
+            insert_default(&mut context, "role", &user.role);
+            insert_default(&mut context, "is_admin", user.has_role("admin"));
+            insert_default(
+                &mut context,
+                "user_name",
+                if user.name.is_empty() { &user.email } else { &user.name },
+            );
+            insert_default(&mut context, "auth_user", &user);
         } else {
-            context.insert("email", "");
-            context.insert("user_id", "");
-            context.insert("role", "");
-            context.insert("is_admin", false);
-            context.insert("user_name", "");
+            insert_default(&mut context, "email", "");
+            insert_default(&mut context, "user_id", "");
+            insert_default(&mut context, "role", "");
+            insert_default(&mut context, "is_admin", false);
+            insert_default(&mut context, "user_name", "");
         }
 
         // 1. Flash Messages
@@ -392,5 +402,43 @@ mod tests {
 
         assert_eq!(out_no_dollar, "<h1>Daftar</h1><span>1:Satu</span>");
         assert_eq!(out_no_dollar, out_with_dollar);
+    }
+
+    #[tokio::test]
+    async fn issue26_render_with_session_preserves_controller_context_keys() {
+        use std::sync::Arc;
+        use tower_sessions::{MemoryStore, Session};
+
+        let mut engine = BladeEngine::new();
+        engine.templates.insert(
+            "profile.blade.rs".to_string(),
+            "{{ user_name }}|{{ role }}|{{ is_admin }}|{{ locale }}|{{ email }}".to_string(),
+        );
+        let view = super::ViewEngine::from_engine(engine, None);
+
+        let store = Arc::new(MemoryStore::default());
+        let session = Session::new(None, store, None);
+        let auth_user = crate::core::auth::AuthUser::new(
+            9,
+            "budi@pakem.my.id".to_string(),
+            "user".to_string(),
+            vec![],
+            1,
+        );
+        session.insert("user", &auth_user).await.unwrap();
+
+        let mut ctx = BladeContext::new();
+        ctx.insert("user_name", "Dr. Budi Santoso, M.Kom.");
+        ctx.insert("is_admin", true);
+        ctx.insert("locale", "jv");
+
+        let rendered = view
+            .render_with_session("profile", ctx, &session, Some("id".to_string()))
+            .await;
+
+        assert_eq!(
+            rendered,
+            "Dr. Budi Santoso, M.Kom.|user|true|jv|budi@pakem.my.id"
+        );
     }
 }
