@@ -28,6 +28,10 @@ impl BladeContext {
     pub fn new() -> Self {
         Self::default()
     }
+
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.0.contains_key(key.trim().trim_start_matches('$'))
+    }
     pub fn insert(&mut self, key: impl Into<String>, value: impl serde::Serialize) {
         if let Ok(v) = serde_json::to_value(value) {
             self.0.insert(key.into(), v);

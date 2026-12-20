@@ -4,6 +4,17 @@ Semua perubahan penting pada proyek **Pakem Framework** didokumentasikan di dala
 
 Format pencatatan mengacu pada [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) dan mengikuti standar [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-21
+
+### ✨ Pakem Five Cores — View Guard, Zero-Alloc Manifest & Opt-In `pakem::flow`
+- **Startup View Verification Guard (`src/core/application.rs`)**:
+  - Menambahkan `Application::verify_views()`, `with_verify_views(bool)`, dan `verify_views_dir(dir)` untuk menjalankan `pakem_blade::analyze_dir` via `spawn_blocking` saat boot, mencatat warning ke `tracing::warn!`, dan menggagalkan boot secara terstruktur bila ditemukan error.
+- **Zero-Alloc `SlotMeta` & AI-Friendly Manifest (`src/manifest.rs`, feature `manifest`)**:
+  - Menambahkan modul `pakem::manifest` (`InputMeta`, `SlotMeta`, `SlotKind`, `ManifestEntry`, `build_manifest`, `manifest_to_json`, `manifest_to_markdown`, `export_manifest_json`, `export_manifest_markdown`, serta `dev_manifest_handler` khusus `debug_assertions`) dengan validasi integritas (`MAN-E001`, `MAN-E002`, `MAN-W001`, `MAN-W002`) dan penulisan atomik.
+- **Opt-In Sandboxed `pakem::flow` (`src/flow.rs`, feature `flow`)**:
+  - Menambahkan engine workflow deklaratif native (default off) dengan 7-token zero-copy lexer, flat arena `CompiledFlow`, 3-color DFS + `SafeIncludeRoot` untuk `include: "*.flow"`, validasi `SlotMeta`, `FlowEngine` berbatas (`max_steps`, `max_depth`, `timeout`), atomic `reload_from_file`, serta `interpolate_plain_escaped`.
+- **Dependensi**: Memperbarui `pakem-blade` ke `1.4.0` dan `pakem-derive` ke `1.6.0` (termasuk dukungan ekstensi `.blade` dan re-export `diagnostic`, `analyzer`, `arena` di `pakem::prelude`).
+
 ## [1.9.1] - 2026-12-20
 
 ### 🐛 Perbaikan Issue #26 & #27

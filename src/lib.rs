@@ -44,6 +44,10 @@ pub mod view_composer;
 
 #[cfg(feature = "jawa")]
 pub mod jawa;
+#[cfg(feature = "manifest")]
+pub mod manifest;
+#[cfg(feature = "flow")]
+pub mod flow;
 
 pub mod prelude {
     pub use crate::core::application::{Application, AppState};
@@ -114,8 +118,26 @@ pub mod prelude {
     // background queue jobs
     pub use crate::core::queue::{Job, Dispatchable, QueueManager, JobRegistry};
     pub use crate::core::auth::{Auth, AuthUser, HasRolesAndPermissions, Hash, UserId};
+    #[cfg(feature = "manifest")]
+    pub use crate::manifest::{
+        InputMeta, ManifestBuildResult, ManifestEntry, PakemManifest, SlotKind, SlotMeta,
+        build_manifest, build_manifest_from_entries, export_manifest_json,
+        export_manifest_markdown, manifest_to_json, manifest_to_markdown,
+    };
+    #[cfg(feature = "flow")]
+    pub use crate::flow::{
+        CompiledFlow, FlowActionFuture, FlowActionHandler, FlowCompilerLimits, FlowControl,
+        FlowEngine, FlowLimits, FlowNode, FlowNodeId, FlowRegistry, FlowScope, FlowToken,
+        FlowTokenKind, FlowValue, SlotId, compile_flow_file, interpolate_plain_escaped, lex_flow,
+    };
     #[cfg(feature = "blade")]
-    pub use pakem_blade::{IntoSafeHtml, SafeHtml};
+    pub use pakem_blade::{
+        AnalysisResult, AnalyzerConfig, ArenaLimits, ArenaNode, ArenaTemplate, AttrKind, AttrSpan,
+        ByteSpan, ComponentContract, Diagnostic, DiagnosticBag, DiagnosticError, FileId, InputType,
+        IntoSafeHtml, NodeId, NodeKind, SafeHtml, SafeIncludeRoot, Severity, SourceSpan,
+        SourceTable, VisitColor, analyze_dir, analyze_dir_with_config, line_col_utf8,
+        parse_arena, render_arena_into,
+    };
     pub use crate::core::security::{BruteForceGuard, SandiAN, LegacyAuthAdapter, PasswordHashDialect};
     pub use crate::core::sandbox::{PakemPluginManager, WasmPlugin, PluginHook, PluginStats, PluginMetricsTracker};
     pub use crate::core::tinker::{Tinker, TinkerEvaluator, TinkerResult, TinkerFormatter};
@@ -124,7 +146,7 @@ pub mod prelude {
     pub use crate::core::ai::Ai;
     pub use async_trait;
     pub use sqlx;
-pub use serde_json;
+    pub use serde_json;
 pub use serde_urlencoded;
 }
 
@@ -170,7 +192,11 @@ pub mod __private {
     pub use async_trait;
     pub use inventory;
     pub use sqlx;
-pub use serde_json;
+    #[cfg(feature = "manifest")]
+    pub use crate::manifest::{InputMeta, ManifestEntry, SlotKind, SlotMeta};
+    #[cfg(feature = "manifest")]
+    pub use pakem_blade::diagnostic::InputType;
+    pub use serde_json;
 pub use serde_urlencoded;
 }
 

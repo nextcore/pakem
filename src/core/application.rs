@@ -92,6 +92,8 @@ pub struct Application {
     api_middlewares: Vec<AppMiddlewareFn>,
     extra_routers: Vec<axum::Router<AppState>>,
     minimal_mode: bool,
+    verify_views: bool,
+    views_dir: Option<std::path::PathBuf>,
 }
 
 impl Application {
@@ -105,7 +107,28 @@ impl Application {
             api_middlewares: Vec::new(),
             extra_routers: Vec::new(),
             minimal_mode: false,
+            verify_views: false,
+            views_dir: None,
         }
+    }
+
+    /// Aktifkan verifikasi statis template Blade (`analyze_dir`) saat boot aplikasi.
+    pub fn verify_views(mut self) -> Self {
+        self.verify_views = true;
+        self
+    }
+
+    /// Aktifkan atau nonaktifkan verifikasi statis template Blade saat boot.
+    pub fn with_verify_views(mut self, enabled: bool) -> Self {
+        self.verify_views = enabled;
+        self
+    }
+
+    /// Tetapkan direktori views kustom dan aktifkan verifikasi statis template saat boot.
+    pub fn verify_views_dir(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
+        self.verify_views = true;
+        self.views_dir = Some(dir.into());
+        self
     }
 
     /// Matikan seluruh middleware bawaan (Session, CSRF, rate limiter, i18n, compression, telescope, logger)
@@ -391,6 +414,29 @@ impl Application {
     }
 
     async fn prepare_router(self) -> AxumRouter {
+        // ── 0. Optional Static View Analysis Guard ─────────────────────────
+        #[cfg(feature = "blade")]
+        if self.verify_views {
+            let views_root = self
+                .views_dir
+                .clone()
+                .unwrap_or_else(|| std::path::PathBuf::from("resources/views"));
+            let analysis = tokio::task::spawn_blocking(move || pakem_blade::analyze_dir(&views_root))
+                .await
+                .expect("Blade static analyzer task panicked");
+
+            for diag in &analysis.diagnostics.items {
+                if diag.severity == pakem_blade::Severity::Warning {
+                    tracing::warn!("{}", diag.format_with_table(&analysis.table));
+                }
+            }
+            if analysis.diagnostics.has_errors() {
+                let report = analysis.diagnostics.format_all(&analysis.table);
+                tracing::error!("Blade view verification failed:\n{}", report);
+                panic!("Pakem Blade view verification failed:\n{}", report);
+            }
+        }
+
         // ── 1. Inisialisasi Config & View Engine ───────────────────────────
         let _ = crate::config::init();
         let config = Arc::new(crate::core::config::ConfigManager::new());
